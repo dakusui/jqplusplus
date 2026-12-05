@@ -105,25 +105,30 @@ Branch names follow the existing convention, `<type>/<slug>-<issue>`, for exampl
 === Continuous Integration
 
 `.github/workflows/ci.yml` runs on every pull request and again on every push to `main`.
-It has three jobs.
+It always runs to completion; a change that touches only documentation (`*.md`, `*.adoc`, `openspec/`, `tools/etc/docs/`) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.
 
+* *Detect changes* decides whether the Go jobs are needed.
 * *Lint* checks `gofmt` formatting, runs `go vet`, and fails if `go mod tidy` would change `go.mod` or `go.sum`.
-* *Vulnerability scan* runs `govulncheck`.
-* *Test* runs `go test -race ./...`, builds the binary, and runs the autotest suite.
+* *Vulnerability scan* runs `govulncheck`, pinned to a version that runs on the Go version in `go.mod`.
+* *Test* runs `go test -race ./...` on Linux with the Go version from `go.mod` and with the newest Go, and on macOS with the `go.mod` version.
+Where bash and `jq` are available (Linux and macOS with the `go.mod` version; macOS gets a current bash from Homebrew) it also builds the binary and runs the autotest suite.
+* *CI passed* summarizes the jobs above.
+It fails if any of them failed or was cancelled, and passes if they succeeded or were skipped.
 
 `openspec-validate.yml` runs `openspec validate --all --strict` on every pull request.
 
 Dependabot proposes weekly updates for Go modules and for GitHub Actions.
+Actions are pinned to a commit SHA with the version in a trailing comment, and Dependabot updates both together.
 
 ==== Branch protection
 
 CI cannot block a merge by itself; that is a repository setting.
 Configure a branch protection rule (or ruleset) for `main` that requires these status checks to pass before merging:
 
-* `Lint`
-* `Vulnerability scan`
-* `Test`
+* `CI passed`
 * `validate` (from the OpenSpec workflow)
+
+Require the summary rather than the individual jobs: the test matrix produces one check per combination, and a required check that no longer exists blocks every pull request.
 
 Also require branches to be up to date before merging, so the checks ran against the code that will land.
 
