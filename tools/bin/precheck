@@ -1,0 +1,183 @@
+#!/bin/bash -u
+#
+# Checks that this machine meets the prerequisites listed in
+# tools/etc/docs/development/workflow.adoc.
+#
+# Usage: precheck
+#
+# Prints one line per prerequisite and exits 1 if any is not met.
+# The jqpp-* skills run this first and stop if it fails.
+#
+# Keep this script runnable by bash 3.2, the /bin/bash of macOS, so that it
+# can report that bash is too old instead of failing to start.
+
+min_gh="2.106.0"
+min_gh_stack="0.3.0"
+min_bash_major=4
+
+failures=0
+
+ok() {
+  printf '  ok    %-10s %s\n' "$1" "$2"
+}
+
+ng() {
+  printf '  NG    %-10s %s\n' "$1" "$2"
+  failures=$((failures + 1))
+}
+
+# Succeeds if version $1 >= version $2. Versions are dot-separated integers;
+# anything after the first non-numeric character of a part is ignored.
+version_ge() {
+  local IFS=.
+  local -a a b
+  read -r -a a <<<"$1"
+  read -r -a b <<<"$2"
+  local i x y
+  for ((i = 0; i < ${#a[@]} || i < ${#b[@]}; i++)); do
+    x="${a[i]:-0}"
+    y="${b[i]:-0}"
+    x="${x%%[!0-9]*}"
+    y="${y%%[!0-9]*}"
+    x="${x:-0}"
+    y="${y:-0}"
+    ((10#$x > 10#$y)) && return 0
+    ((10#$x < 10#$y)) && return 1
+  done
+  return 0
+}
+
+has() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+check_go() {
+  local required actual
+  required="$(sed -n 's/^go \([0-9.]*\).*/\1/p' go.mod)"
+  if ! has go; then
+    ng go "not found; install Go ${required} or later"
+    return
+  fi
+  actual="$(go env GOVERSION)"
+  actual="${actual#go}"
+  if version_ge "${actual}" "${required}"; then
+    ok go "${actual} (go.mod requires ${required})"
+  else
+    ng go "${actual} is older than ${required}, required by go.mod"
+  fi
+}
+
+check_bash() {
+  local major
+  if ! has bash; then
+    ng bash "not found"
+    return
+  fi
+  major="$(bash -c 'echo "${BASH_VERSINFO[0]}"')"
+  if ((major >= min_bash_major)); then
+    ok bash "$(bash -c 'echo "${BASH_VERSION}"')"
+  else
+    ng bash "$(bash -c 'echo "${BASH_VERSION}"') on PATH; ${min_bash_major} or later is required (on macOS: brew install bash)"
+  fi
+}
+
+check_jq() {
+  if has jq; then
+    ok jq "$(jq --version)"
+  else
+    ng jq "not found"
+  fi
+}
+
+check_gh() {
+  local actual
+  if ! has gh; then
+    ng gh "not found; see https://cli.github.com"
+    return
+  fi
+  actual="$(gh --version | sed -n '1s/^gh version \([0-9.]*\).*/\1/p')"
+  if ! version_ge "${actual}" "${min_gh}"; then
+    ng gh "${actual} is older than ${min_gh}"
+  elif ! gh auth status >/dev/null 2>&1; then
+    ng gh "${actual}, but not logged in; run: gh auth login"
+  else
+    ok gh "${actual}, logged in"
+  fi
+}
+
+check_gh_stack() {
+  local actual
+  if ! has gh || ! gh stack --version >/dev/null 2>&1; then
+    ng gh-stack "not installed; run: gh extension install github/gh-stack"
+    return
+  fi
+  actual="$(gh stack --version | sed -n 's/^gh stack version \([0-9.]*\).*/\1/p')"
+  if version_ge "${actual}" "${min_gh_stack}"; then
+    ok gh-stack "${actual}"
+  else
+    ng gh-stack "${actual} is older than ${min_gh_stack}; run: gh extension upgrade stack"
+  fi
+}
+
+check_openspec() {
+  local pinned actual
+  pinned="$(tr -d '[:space:]' <tools/etc/openspec-version)"
+  if ! has openspec; then
+    ng openspec "not found; run: npm install -g @fission-ai/openspec@${pinned}"
+    return
+  fi
+  actual="$(openspec --version)"
+  if [[ "${actual}" == "${pinned}" ]]; then
+    ok openspec "${actual} (pinned in tools/etc/openspec-version)"
+  else
+    ng openspec "${actual}, but ${pinned} is pinned; run: npm install -g @fission-ai/openspec@${pinned}"
+  fi
+}
+
+check_docker() {
+  if ! has docker; then
+    ng docker "not found; tools/bin/gendoc needs it"
+  elif ! docker version >/dev/null 2>&1; then
+    ng docker "installed, but the daemon is not reachable"
+  else
+    ok docker "$(docker version --format '{{.Server.Version}}')"
+  fi
+}
+
+# The skills live in .agents/skills/. Claude Code reads them through links in
+# .claude/skills/, which a checkout without symlink support turns into plain
+# files, so both places are checked and reported separately.
+check_skills() {
+  local skill missing="" unlinked=""
+  for skill in openspec openspec-propose openspec-apply-change openspec-archive-change openspec-update-change \
+    jqpp-propose jqpp-implement jqpp-revise jqpp-archive jqpp-land jqpp-fix; do
+    [[ -f ".agents/skills/${skill}/SKILL.md" ]] || missing="${missing} ${skill}"
+    [[ -f ".claude/skills/${skill}/SKILL.md" ]] || unlinked="${unlinked} ${skill}"
+  done
+  if [[ -n "${missing}" ]]; then
+    ng skills "missing:${missing}; run openspec update for openspec-*, and check out .agents/skills/ for jqpp-*"
+  elif [[ -n "${unlinked}" ]]; then
+    ng skills "not reachable from .claude/skills/:${unlinked}; the links need symlink support (git config core.symlinks true, then check out again)"
+  else
+    ok skills "installed in .agents/skills/ and linked from .claude/skills/"
+  fi
+}
+
+main() {
+  echo "Checking prerequisites (see tools/etc/docs/development/workflow.adoc):"
+  check_go
+  check_bash
+  check_jq
+  check_gh
+  check_gh_stack
+  check_openspec
+  check_docker
+  check_skills
+  if ((failures > 0)); then
+    echo "${failures} prerequisite(s) not met."
+    return 1
+  fi
+  echo "All prerequisites are met."
+}
+
+cd "$(dirname "${0}")/../.." && main "$@"

@@ -53,11 +53,15 @@ context: |
 
   Development workflow
   tools/etc/docs/development/workflow.adoc describes how OpenSpec, GitHub
-  issues, and pull requests fit together here. In short: planning is reviewed
-  as markdown in its own pull request before any code is written, one further
-  pull request per phase in tasks.md, and the archive is reviewed on its own.
-  An issue records a pain, not a solution, and only openspec/specs/ claims to
-  describe reality.
+  issues, and pull requests fit together here. In short: one change is one
+  stack of pull requests (gh stack) -- a plan pull request at the bottom, one
+  pull request per phase in tasks.md, and an archive pull request at the top --
+  and the whole stack merges into main at once. Phase pull requests are opened
+  only after the plan pull request carries the plan-approved label.
+  Principles and the mechanisms users observe belong in
+  tools/etc/docs/concepts/ and are edited as part of the plan; design.md holds
+  the internal approach. An issue records a pain, not a solution, and only
+  openspec/specs/ claims to describe reality.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

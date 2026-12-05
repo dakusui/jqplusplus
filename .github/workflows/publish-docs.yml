@@ -1,18 +1,22 @@
 name: Publish documentation
 
+# The published documentation describes the released binary, so it is built
+# from a release tag: the Release workflow calls this after each release.
+# Run it by hand to republish a tag, or to publish a documentation fix from
+# main without waiting for the next release.
 on:
-  push:
-    branches: [main]
-    # Publish only when something that feeds the documentation changed.
-    paths:
-      - '**/*.adoc'
-      - '**/*.md'
-      - 'tools/etc/docs/**'
-      - 'tools/bin/gendoc'
-      - 'tools/bin/pubdoc'
-      - 'tools/lib/**'
-      - 'Makefile'
-      - '.github/workflows/publish-docs.yml'
+  workflow_call:
+    inputs:
+      ref:
+        description: Tag or commit to build the documentation from
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or commit to build the documentation from
+        type: string
+        required: true
 
 jobs:
   pubdoc:
@@ -22,6 +26,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set origin URL and git config for push
         run: |
