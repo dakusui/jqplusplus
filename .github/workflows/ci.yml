@@ -1,7 +1,9 @@
 name: CI
 
 # Runs on pull requests (the merge gate) and again on main, so that the commit
-# a release is cut from has been tested in its merged form.
+# a release is cut from has been tested in its merged form. A weekly run on
+# main re-checks against the newest Go and against newly published
+# vulnerabilities, which no pull request causes.
 #
 # The workflow itself always runs and always finishes, so that a required
 # status check can never be left "expected" by a path filter. Documentation-only
@@ -12,14 +14,17 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'  # Mondays, 05:17 UTC
 
 permissions:
   contents: read
 
 # A newer push to the same pull request supersedes the older run. Runs on main
-# are never cancelled, so every merge commit gets a complete verdict.
+# are never cancelled, so every merge commit gets a complete verdict. The
+# scheduled run has its own group so that it cannot displace a queued push run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && 'schedule' || github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -28,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.detect.outputs.code }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -52,6 +58,23 @@ jobs:
           else
             echo "Only documentation changed; skipping the Go jobs."
             echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+
+      # "mod" is the Go version go.mod declares, which is what releases are
+      # built with; "stable" is the newest release. Autotest needs bash and jq,
+      # so it stays off on Windows. Pull requests run the
+      # operating systems on the "mod" version only. The newest Go is checked on
+      # main and on the weekly schedule, because it detects upstream drift, not
+      # a regression a pull request introduced.
+      - name: Choose the test matrix
+        id: matrix
+        run: |
+          base='{"os":"ubuntu-latest","go":"mod","autotest":true},{"os":"macos-latest","go":"mod","autotest":true},{"os":"windows-latest","go":"mod","autotest":false}'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "matrix={\"include\":[${base}]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[${base},{\"os\":\"ubuntu-latest\",\"go\":\"stable\",\"autotest\":false}]}" >> "$GITHUB_OUTPUT"
           fi
 
   lint:
@@ -113,15 +136,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # "mod" is the Go version go.mod declares, which is what releases
-          # are built with; "stable" is the newest release. Autotest needs
-          # bash and jq, so it stays off on Windows.
-          - { os: ubuntu-latest, go: mod, autotest: true }
-          - { os: ubuntu-latest, go: stable, autotest: false }
-          - { os: macos-latest, go: mod, autotest: true }
-          - { os: windows-latest, go: mod, autotest: false }
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

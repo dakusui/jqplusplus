@@ -104,14 +104,16 @@ Branch names follow the existing convention, `<type>/<slug>-<issue>`, for exampl
 
 === Continuous Integration
 
-`.github/workflows/ci.yml` runs on every pull request and again on every push to `main`.
+`.github/workflows/ci.yml` runs on every pull request, on every push to `main`, and every Monday on `main`.
+The weekly run catches new vulnerability advisories and new Go releases; it never starts a release.
 It always runs to completion; a change that touches only documentation (`*.md`, `*.adoc`, `openspec/`, `tools/etc/docs/`) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.
 
 * *Detect changes* decides whether the Go jobs are needed.
 * *Lint* checks `gofmt` formatting, runs `go vet`, and fails if `go mod tidy` would change `go.mod` or `go.sum`.
 * *Vulnerability scan* runs `govulncheck`, pinned to a version that runs on the Go version in `go.mod`.
-* *Test* runs `go test -race ./...` on Linux with the Go version from `go.mod` and with the newest Go, on macOS with the `go.mod` version, and on Windows with the `go.mod` version.
-Where bash and `jq` are available (Linux and macOS with the `go.mod` version, not Windows; macOS gets a current bash from Homebrew) it also builds the binary and runs the autotest suite.
+* *Test* runs `go test -race ./...` on Linux, macOS and Windows with the Go version from `go.mod`.
+On pushes to `main` and on the weekly schedule it also runs on Linux with the newest Go, because that detects upstream drift rather than a regression a pull request introduced.
+Where bash and `jq` are available (Linux and macOS) it also builds the binary and runs the autotest suite; macOS gets a current bash from Homebrew.
 * *CI passed* summarizes the jobs above.
 It fails if any of them failed or was cancelled, and passes if they succeeded or were skipped.
 
