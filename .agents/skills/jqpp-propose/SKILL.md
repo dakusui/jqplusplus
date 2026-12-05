@@ -37,7 +37,7 @@ Start a change: one stack whose bottom is the plan pull request.
 
 7. **Validate.** `openspec validate --all --strict` must pass.
 
-8. **Open the plan pull request.** Commit (`docs: plan <change-id>`), then `gh stack submit --auto`, which opens it as a draft. Leave it a draft: every pull request in a stack stays a draft until `/jqpp-land` proposes landing the stack. Set the title and description with `gh pr edit`:
+8. **Open the plan pull request.** Commit (`docs: plan <change-id>`), then `gh stack submit --auto`, which opens it as a draft. Leave it a draft: every pull request in a stack stays a draft until `/jqpp-land` asks to land the stack. Set the title and description with `gh pr edit`:
    - Title: `docs: plan <change-id>`.
    - Say which issue it answers ("Plan for #N"); do not use "Closes".
    - A review guide: read the concepts-documentation diff first, then the requirements in the delta, then `design.md`; `tasks.md` needs only a skim.

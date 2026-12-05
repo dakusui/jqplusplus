@@ -6,7 +6,7 @@ metadata:
   version: "1.0"
 ---
 
-Land a stack: propose landing it by marking its pull requests ready, then, on the user's yes, merge them into `main` in one operation. Ready means "proposed for landing"; a declined proposal or a failed merge returns the stack to draft.
+Land a stack: check what the question depends on, mark the stack ready for review, which is the request to land it, ask the user, and on a yes merge the whole stack into `main` in one operation.
 `tools/etc/docs/development/workflow.adoc` is the authority.
 
 ## Steps
@@ -22,11 +22,11 @@ Land a stack: propose landing it by marking its pull requests ready, then, on th
 
    If not, say what is missing and stop.
 
-4. **Propose landing: mark the drafts ready.** `gh pr ready <number>` for each pull request of the stack. Until now they were drafts, so that none could be merged on its own; ready, they are proposed for landing, and GitHub evaluates their mergeability and branch protection.
+4. **Mark the stack ready for review.** `gh pr ready <number>` for each pull request of the stack. This is the request to land it, so do it only after step 3 passes. Until now they were drafts, so that none could be merged on its own; now GitHub evaluates their mergeability and branch protection.
 
-5. **Ask.** Show the user the stack (`gh stack view`), the pull request it will be merged up to, and whether GitHub reports it mergeable, and ask for confirmation. On anything but a clear yes, return every pull request of the stack to draft (`gh pr ready --undo <number>`) and stop.
+5. **Ask.** Show the user the stack (`gh stack view`), the pull request it will be merged up to, and whether GitHub reports it mergeable, and ask for confirmation. On anything but a clear yes, stop and report what the user wants changed.
 
-6. **Merge the whole stack.** `gh stack merge <top-pr-number> --merge --yes`, which merges every pull request of the stack in one all-or-nothing operation. Always pass `--merge`: without a method, `gh stack` reuses whichever method was last used on this machine, and this project keeps merge commits. Never merge part of a stack. If the merge fails, nothing has landed: return every pull request of the stack to draft, as in step 5, and report why.
+6. **Merge the whole stack.** `gh stack merge <top-pr-number> --merge --yes`, which merges every pull request of the stack in one all-or-nothing operation. Always pass `--merge`: without a method, `gh stack` reuses whichever method was last used on this machine, and this project keeps merge commits. Never merge part of a stack. If the merge fails, nothing has landed: report why.
 
 7. **Close the issue.** If the change answers an issue, close it with a pointer, not a copy of the conclusion: `gh issue close <n> --comment "Answered by openspec/specs/<capability>/spec.md, merged in #<top-pr>."`
 

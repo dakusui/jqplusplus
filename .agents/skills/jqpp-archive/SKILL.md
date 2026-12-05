@@ -24,6 +24,6 @@ It changes the recorded truth, so it is reviewed on its own; `/jqpp-land` merges
 
 4. **Archive.** Follow the `openspec-archive-change` skill: merge the delta into `openspec/specs/` and move the change folder to `openspec/changes/archive/`. Check that the concepts documentation and `terminology.adoc` agree with the merged specification. `openspec validate --all --strict`, `make test`, `make build`, and `tools/bin/autotest` must pass.
 
-5. **Open the archive pull request.** Commit (`docs: archive <change-id>`), then `gh stack submit --auto`, which opens it as a draft. Leave it a draft: every pull request in a stack stays a draft until `/jqpp-land` proposes landing the stack. Describe it with `gh pr edit`: which requirements change in `openspec/specs/`, and the pull requests of the stack.
+5. **Open the archive pull request.** Commit (`docs: archive <change-id>`), then `gh stack submit --auto`, which opens it as a draft. Leave it a draft: every pull request in a stack stays a draft until `/jqpp-land` asks to land the stack. Describe it with `gh pr edit`: which requirements change in `openspec/specs/`, and the pull requests of the stack.
 
 6. **Stop.** Report the pull request URL. Tell the user to review how `openspec/specs/` changes, then run `/jqpp-land` to merge the stack. Do not merge here.
