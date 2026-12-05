@@ -127,6 +127,23 @@ Configure a branch protection rule (or ruleset) for `main` that requires these s
 
 Also require branches to be up to date before merging, so the checks ran against the code that will land.
 
+=== Releases
+
+Every merge to `main` that changes what ships produces a release automatically; there is nothing to run by hand.
+
+. CI runs on the merge commit.
+. If CI passes, `tag-release.yml` runs for that commit.
+It does nothing if a newer commit has already landed on `main`, because that commit's own run will release it.
+. It compares the commit with the latest release tag using `tools/bin/release-needed`.
+Changes to documentation (`*.md`, `*.adoc`, `tools/etc/docs/`), `openspec/`, and `.github/` do not warrant a release.
+. Otherwise it bumps the patch version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), and runs the autotest suite against the Linux binary that will be published.
+. Only then does it push the tag and create the GitHub release, with the binaries, a `checksums.txt` and a signed provenance attestation.
+
+To move to a new minor or major version, push a tag such as `v0.1.0` yourself.
+Pushing a tag does not build a release: the next merge that changes what ships is released as `v0.1.1`, continuing from the highest existing tag.
+
+Documentation is published by `publish-docs.yml`, only when files that feed the documentation have changed.
+
 === Commands
 
 The activities are driven by slash commands given to a coding agent.

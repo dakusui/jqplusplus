@@ -1,0 +1,20 @@
+#!/bin/bash -eu
+#
+# Decides whether the changes since a base revision warrant a release.
+#
+# Usage: release-needed BASE [HEAD]
+#
+# Prints the changed files that affect the released binaries and exits 0 if
+# there is at least one. Exits 1, printing nothing, if every changed file is
+# documentation, specification or repository metadata that does not alter the
+# binaries.
+
+base="${1:?usage: release-needed BASE [HEAD]}"
+head="${2:-HEAD}"
+
+# Files that never change a released binary.
+non_releasing='(\.(md|adoc)$|^LICENSE$|^openspec/|^tools/etc/docs/|^\.github/|^\.claude/|^\.idea/|^\.gitignore$|^\.envrc$)'
+
+files="$(git diff --name-only "${base}" "${head}" | grep -Ev "${non_releasing}" || true)"
+[[ -n "${files}" ]] || exit 1
+echo "${files}"
