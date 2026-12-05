@@ -1525,18 +1525,26 @@ That makes the change visible as a decision.</p>
 <h3 id="_continuous_integration">Continuous Integration</h3>
 <div class="paragraph">
 <p><code>.github/workflows/ci.yml</code> runs on every pull request and again on every push to <code>main</code>.
-It has three jobs.</p>
+It always runs to completion; a change that touches only documentation (<code><strong>.md</strong></code>, <code>.adoc</code>, <code>openspec/</code>, <code>tools/etc/docs/</code>) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
+<p><strong>Detect changes</strong> decides whether the Go jobs are needed.</p>
+</li>
+<li>
 <p><strong>Lint</strong> checks <code>gofmt</code> formatting, runs <code>go vet</code>, and fails if <code>go mod tidy</code> would change <code>go.mod</code> or <code>go.sum</code>.</p>
 </li>
 <li>
-<p><strong>Vulnerability scan</strong> runs <code>govulncheck</code>.</p>
+<p><strong>Vulnerability scan</strong> runs <code>govulncheck</code>, pinned to a version that runs on the Go version in <code>go.mod</code>.</p>
 </li>
 <li>
-<p><strong>Test</strong> runs <code>go test -race ./…​</code>, builds the binary, and runs the autotest suite.</p>
+<p><strong>Test</strong> runs <code>go test -race ./…​</code> on Linux with the Go version from <code>go.mod</code> and with the newest Go, and on macOS with the <code>go.mod</code> version.
+Where bash and <code>jq</code> are available (Linux and macOS with the <code>go.mod</code> version; macOS gets a current bash from Homebrew) it also builds the binary and runs the autotest suite.</p>
+</li>
+<li>
+<p><strong>CI passed</strong> summarizes the jobs above.
+It fails if any of them failed or was cancelled, and passes if they succeeded or were skipped.</p>
 </li>
 </ul>
 </div>
@@ -1544,7 +1552,8 @@ It has three jobs.</p>
 <p><code>openspec-validate.yml</code> runs <code>openspec validate --all --strict</code> on every pull request.</p>
 </div>
 <div class="paragraph">
-<p>Dependabot proposes weekly updates for Go modules and for GitHub Actions.</p>
+<p>Dependabot proposes weekly updates for Go modules and for GitHub Actions.
+Actions are pinned to a commit SHA with the version in a trailing comment, and Dependabot updates both together.</p>
 </div>
 <div class="sect3">
 <h4 id="_branch_protection">Branch protection</h4>
@@ -1555,18 +1564,15 @@ Configure a branch protection rule (or ruleset) for <code>main</code> that requi
 <div class="ulist">
 <ul>
 <li>
-<p><code>Lint</code></p>
-</li>
-<li>
-<p><code>Vulnerability scan</code></p>
-</li>
-<li>
-<p><code>Test</code></p>
+<p><code>CI passed</code></p>
 </li>
 <li>
 <p><code>validate</code> (from the OpenSpec workflow)</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>Require the summary rather than the individual jobs: the test matrix produces one check per combination, and a required check that no longer exists blocks every pull request.</p>
 </div>
 <div class="paragraph">
 <p>Also require branches to be up to date before merging, so the checks ran against the code that will land.</p>
