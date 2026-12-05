@@ -3,6 +3,13 @@ name: Validate OpenSpec artifacts
 on:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: openspec-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
