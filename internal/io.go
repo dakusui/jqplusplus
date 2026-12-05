@@ -127,7 +127,27 @@ func toFileBytes(v any) ([]byte, error) {
 
 func SearchPaths() []string {
 	v := os.Getenv("JF_PATH")
-	return strings.Split(v, ":")
+	if v == "" {
+		return []string{""}
+	}
+	// filepath.SplitList uses the platform's list separator (':' or ';'), so a
+	// Windows path such as C:\dir is not torn apart at its drive letter.
+	return filepath.SplitList(v)
+}
+
+// SessionSubdirectory returns a directory under sessionDirectory that mirrors
+// the given path elements. Elements may be absolute; their volume name (a
+// drive letter or UNC share on Windows) and root are dropped so that the result
+// always stays inside sessionDirectory, on every platform.
+func SessionSubdirectory(sessionDirectory string, elements ...string) string {
+	parts := []string{sessionDirectory}
+	for _, e := range elements {
+		e = strings.TrimLeft(e[len(filepath.VolumeName(e)):], "/"+string(filepath.Separator))
+		if e != "" {
+			parts = append(parts, e)
+		}
+	}
+	return filepath.Join(parts...)
 }
 
 func CreateSessionDirectory() string {
