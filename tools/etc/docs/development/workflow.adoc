@@ -192,9 +192,10 @@ It changes the recorded truth, so review it on its own before landing.
 `/jqpp-land` merges the whole stack with `gh stack merge`, in one all-or-nothing operation.
 Merging only part of a stack is not allowed; reject a pull request that does.
 
-Every pull request in a stack stays a draft until the stack lands.
+Every pull request in a stack stays a draft until `/jqpp-land` proposes landing the stack.
+It then marks the whole stack ready and asks; ready means "proposed for landing".
+If the proposal is declined or the merge fails, the stack returns to draft.
 A draft cannot be merged, so no pull request lands on its own by accident, while CI still runs on it and the `plan-approved` label can still be added.
-`/jqpp-land` marks the whole stack ready just before it merges it.
 
 A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.
 
