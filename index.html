@@ -1353,22 +1353,113 @@ In practice, jq++ keeps inheritance-time control keywords in the <code>$…​</
 <div class="sectionbody">
 <div class="paragraph">
 <p>This project uses <a href="https://github.com/Fission-AI/OpenSpec">OpenSpec</a> for spec-driven development.
-This page describes how OpenSpec, GitHub issues, and pull requests fit together.</p>
+This page describes how OpenSpec, GitHub issues, pull requests, and releases fit together.</p>
 </div>
 <div class="paragraph">
 <p>It documents how the project is <em>built</em>.
 For documentation of the JSON++ language itself, see the concepts and manual pages.</p>
 </div>
 <div class="sect2">
+<h3 id="_cheat_sheet">Cheat Sheet</h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 40%;"/>
+<col style="width: 60%;"/>
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">I want to…​</th>
+<th class="tableblock halign-left valign-top">Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Check that my environment is ready</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>tools/bin/precheck</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Record a problem</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Open a GitHub issue describing the pain (see <a href="#_issues">Issues</a>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Think a problem through without writing anything</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/openspec-explore</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Start a change</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-propose</code> — creates the stack and opens the plan pull request.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Approve a plan</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Add the <code>plan-approved</code> label to the plan pull request.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implement the next phase</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-implement</code> — adds a phase pull request on top of the stack.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Revise an approved plan</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-revise</code> — amends the plan pull request and rebases the phases above it.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Archive a finished change</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-archive</code> — adds the archive pull request on top of the stack.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Land a stack</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-land</code> — marks every pull request of the stack ready and merges the whole stack.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fix something small</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-fix</code> — one pull request against <code>main</code> (see <a href="#_when_a_change_is_needed">When a Change Is Needed</a>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Release</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>gh workflow run release.yml -f commit=&lt;sha&gt;</code> on a <code>main</code> commit whose CI passed (see <a href="#_releases">Releases</a>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_prerequisites">Prerequisites</h3>
+<div class="paragraph">
+<p><code>tools/bin/precheck</code> checks every item below and reports what is missing.
+The <code>jqpp-*</code> skills run it first and stop if it fails.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Go, at the version in <code>go.mod</code></p>
+</li>
+<li>
+<p>bash 4 or later, and <code>jq</code></p>
+</li>
+<li>
+<p><code>gh</code> 2.106 or later, authenticated with <code>gh auth status</code></p>
+</li>
+<li>
+<p>The <code>gh-stack</code> extension (<code>gh extension install github/gh-stack</code>), 0.3 or later</p>
+</li>
+<li>
+<p><code>openspec</code>, at the version in <code>tools/etc/openspec-version</code></p>
+</li>
+<li>
+<p>Docker, for <code>tools/bin/gendoc</code></p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_activities_and_artifacts">Activities and Artifacts</h3>
 <div class="imageblock">
 <div class="content">
-<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMTIwIDk2MCIgd2lkdGg9IjExMjAiIGhlaWdodD0iOTYwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik9wZW5TcGVjIHdvcmtmbG93OiBhY3Rpdml0aWVzIGFuZCBhcnRpZmFjdHMiPgogIDx0aXRsZT5PcGVuU3BlYyB3b3JrZmxvdyDigJQgYWN0aXZpdGllcyBhbmQgYXJ0aWZhY3RzPC90aXRsZT4KICA8ZGVmcz4KICAgIDxtYXJrZXIgaWQ9ImoxIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS1ib3JkZXItc3Ryb25nZXIpIi8+CiAgICA8L21hcmtlcj4KICAgIDxtYXJrZXIgaWQ9ImoyIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8c3R5bGU+CiAgICBzdmcgewogICAgICAtLXN1cmZhY2UtMDogI2ZmZmZmZjsKICAgICAgLS1zdXJmYWNlLTE6ICNmNWY3ZmE7CiAgICAgIC0tc3VyZmFjZS0yOiAjZmZmZmZmOwogICAgICAtLWJvcmRlcjogI2Q2ZGFlMTsKICAgICAgLS1ib3JkZXItc3Ryb25nOiAjYTliMWJkOwogICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzc5ODM4ZjsKICAgICAgLS10ZXh0LXByaW1hcnk6ICMxYjFmMjQ7CiAgICAgIC0tdGV4dC1zZWNvbmRhcnk6ICM0MTRhNTQ7CiAgICAgIC0tdGV4dC1tdXRlZDogIzZiNzQ4MDsKICAgICAgLS10ZXh0LWFjY2VudDogIzFmNmZlYjsKICAgICAgLS1mb250LXNhbnM6IC1hcHBsZS1zeXN0ZW0sIEJsaW5rTWFjU3lzdGVtRm9udCwgIlNlZ29lIFVJIiwgSGVsdmV0aWNhLCBBcmlhbCwgc2Fucy1zZXJpZjsKICAgICAgLS1mb250LW1vbm86IHVpLW1vbm9zcGFjZSwgU0ZNb25vLVJlZ3VsYXIsICJTRiBNb25vIiwgTWVubG8sIENvbnNvbGFzLCBtb25vc3BhY2U7CiAgICAgIGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LXNhbnMpOwogICAgICBiYWNrZ3JvdW5kOiB2YXIoLS1zdXJmYWNlLTApOwogICAgfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykgewogICAgICBzdmcgewogICAgICAgIC0tc3VyZmFjZS0wOiAjMTQxODFkOwogICAgICAgIC0tc3VyZmFjZS0xOiAjMWIyMDI3OwogICAgICAgIC0tc3VyZmFjZS0yOiAjMjMyYTMzOwogICAgICAgIC0tYm9yZGVyOiAjMzMzYzQ3OwogICAgICAgIC0tYm9yZGVyLXN0cm9uZzogIzRiNTc2NTsKICAgICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzhiOTVhMzsKICAgICAgICAtLXRleHQtcHJpbWFyeTogI2U4ZWNmMTsKICAgICAgICAtLXRleHQtc2Vjb25kYXJ5OiAjYzJjOWQyOwogICAgICAgIC0tdGV4dC1tdXRlZDogIzkwOTlhNTsKICAgICAgICAtLXRleHQtYWNjZW50OiAjNWFhMGZmOwogICAgICB9CiAgICB9CiAgICAuYXJ0IHsgZmlsbDogdmFyKC0tc3VyZmFjZS0yKTsgc3Ryb2tlOiB2YXIoLS1ib3JkZXItc3Ryb25nKTsgfQogICAgLmFjdCB7IGZpbGw6IHZhcigtLXN1cmZhY2UtMSk7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgfQogICAgLnQgICB7IGZvbnQtc2l6ZTogMTNweDsgZm9udC13ZWlnaHQ6IDYwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogICAgLnN0ICB7IGZvbnQtc2l6ZTogOS41cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgbGV0dGVyLXNwYWNpbmc6IC4zcHg7IH0KICAgIC5zICAgeyBmb250LXNpemU6IDEwLjVweDsgZmlsbDogdmFyKC0tdGV4dC1tdXRlZCk7IHRleHQtYW5jaG9yOiBtaWRkbGU7IH0KICAgIC5yZCAgeyBmaWxsOiBub25lOyBzdHJva2U6IHZhcigtLWJvcmRlci1zdHJvbmdlcik7IHN0cm9rZS13aWR0aDogMS41OyBtYXJrZXItZW5kOiB1cmwoI2oxKTsgfQogICAgLndyICB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgc3Ryb2tlLWRhc2hhcnJheTogNiA0OyBtYXJrZXItZW5kOiB1cmwoI2oyKTsgfQogICAgLmNoICB7IGZvbnQtc2l6ZTogMTIuNXB4OyBmb250LXdlaWdodDogNzAwOyBmaWxsOiB2YXIoLS10ZXh0LWFjY2VudCk7IGxldHRlci1zcGFjaW5nOiAuM3B4OyB9CiAgICAuY20gIHsgZm9udC1zaXplOiAxMC41cHg7IGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LW1vbm8pOyBmaWxsOiB2YXIoLS10ZXh0LXByaW1hcnkpOyB9CiAgICAuY3MgIHsgZm9udC1zaXplOiAxMHB4OyBmaWxsOiB2YXIoLS10ZXh0LW11dGVkKTsgfQogICAgLmNiICB7IGZvbnQtc2l6ZTogMTFweDsgZm9udC13ZWlnaHQ6IDcwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgfQogICAgLmdycCB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDI7IH0KICAgIC5nbCAgeyBmb250LXNpemU6IDEycHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgbGV0dGVyLXNwYWNpbmc6IC40cHg7IH0KICAgIC5oZCAgeyBmb250LXNpemU6IDE1cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtcHJpbWFyeSk7IH0KICAgIC5sZyAgeyBmb250LXNpemU6IDEwcHg7IGZpbGw6IHZhcigtLXRleHQtc2Vjb25kYXJ5KTsgfQogICAgLmxnYyB7IGZvbnQtc2l6ZTogMTBweDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogIDwvc3R5bGU+CgogIDxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxMTIwIiBoZWlnaHQ9Ijk2MCIgZmlsbD0idmFyKC0tc3VyZmFjZS0wKSIvPgogIDx0ZXh0IHg9IjE2IiB5PSIyMiIgY2xhc3M9ImhkIj5PcGVuU3BlYyDigJQgYWN0aXZpdGllcyAob3ZhbHMpIGFuZCBhcnRpZmFjdHMgKGJveGVzKTwvdGV4dD4KCiAgPHJlY3QgeD0iMzAiIHk9IjYwIiB3aWR0aD0iMTQyIiBoZWlnaHQ9IjY0IiByeD0iNyIgZmlsbD0idmFyKC0tc3VyZmFjZS0yKSIgc3Ryb2tlPSJ2YXIoLS10ZXh0LW11dGVkKSIgc3Ryb2tlLWRhc2hhcnJheT0iMyAzIi8+CiAgPHRleHQgeD0iMTAxIiB5PSI4MCIgY2xhc3M9InN0Ij4mIzE3MTt2b2xhdGlsZSYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9Ijk3IiBjbGFzcz0idCI+bWVtb3J5PC90ZXh0PgogIDx0ZXh0IHg9IjEwMSIgeT0iMTEyIiBjbGFzcz0icyI+dW5kZXJzdGFuZGluZyBvZjwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjEyMyIgY2xhc3M9InMiPndoYXQgdG8gYnVpbGQ8L3RleHQ+CgogIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxOTAiIHJ4PSI3MiIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgPHRleHQgeD0iMTAxIiB5PSIxOTUiIGNsYXNzPSJ0Ij5leHBsb3JlPC90ZXh0PgogIDxwYXRoIGQ9Ik0xMDEsMTY0IEwxMDEsMTMwIiBjbGFzcz0id3IiLz4KICA8cGF0aCBkPSJNMTAxLDIxNiBMMTAxLDI5NiIgY2xhc3M9InJkIi8+CgogIDxyZWN0IHg9IjMwIiB5PSIzMDIiIHdpZHRoPSIxNDIiIGhlaWdodD0iNTgiIHJ4PSI3IiBjbGFzcz0iYXJ0IiBzdHJva2UtZGFzaGFycmF5PSI1IDQiLz4KICA8dGV4dCB4PSIxMDEiIHk9IjMyMSIgY2xhc3M9InN0Ij4mIzE3MTtvcHRpb25hbCYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjMzOCIgY2xhc3M9InQiPkdpdEh1YiBJc3N1ZTwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjM1MyIgY2xhc3M9InMiPnRoZSBwYWluPC90ZXh0PgogIDxwYXRoIGQ9Ik0yMzYsMzIwIEwxNzgsMzIwIiBjbGFzcz0icmQiLz4KICA8cGF0aCBkPSJNMjM2LDkyIEwxNzgsOTIiIGNsYXNzPSJyZCIvPgogIDxwYXRoIGQ9Ik01ODAsODY0IEw1ODAsODk2IEwxOTAsODk2IEwxOTAsMzQ0IEwxNzgsMzQ0IiBjbGFzcz0id3IiLz4KCiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTgwLDApIj4KICAgIDxyZWN0IHg9IjYwIiB5PSIxMDQiIHdpZHRoPSI1MjYiIGhlaWdodD0iNTE2IiByeD0iMTYiIGNsYXNzPSJncnAiLz4KICAgIDx0ZXh0IHg9Ijc0IiB5PSIxMjYiIGNsYXNzPSJnbCI+cHJvcG9zZTwvdGV4dD4KCiAgICA8cmVjdCB4PSIyMDAiIHk9IjQyIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjUwIiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI2NCIgY2xhc3M9InQiPm9wZW5zcGVjL3NwZWNzLzwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iODEiIGNsYXNzPSJzIj5jdXJyZW50IHRydXRoIOKAlCBob3cgaXQgYmVoYXZlcyB0b2RheTwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iMzIwIiBjeT0iMTUwIiByeD0iNzgiIHJ5PSIzMCIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSIxNDYiIGNsYXNzPSJzdCI+JiMxNzE7ZW50cnkgcG9pbnQmIzE4Nzs8L3RleHQ+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjE2MyIgY2xhc3M9InQiPm5ldzwvdGV4dD4KICAgIDxwYXRoIGQ9Ik0zMjAsMTIwIEwzMjAsOTYiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTMyMCwxODAgTDMyMCwyMDYiIGNsYXNzPSJ3ciIvPgoKICAgIDxyZWN0IHg9IjIxMCIgeT0iMjEyIiB3aWR0aD0iMjIwIiBoZWlnaHQ9IjQ2IiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSIyMzIiIGNsYXNzPSJ0Ij5wcm9wb3NhbC5tZDwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iMjQ4IiBjbGFzcz0icyI+d2h5ICsgc2NvcGU8L3RleHQ+CgogICAgPGVsbGlwc2UgY3g9IjE3NSIgY3k9IjMyMCIgcng9IjgwIiByeT0iMjYiIGNsYXNzPSJhY3QiLz4KICAgIDx0ZXh0IHg9IjE3NSIgeT0iMzI1IiBjbGFzcz0idCI+d3JpdGUgc3BlYzwvdGV4dD4KICAgIDxlbGxpcHNlIGN4PSI0NzAiIGN5PSIzMjAiIHJ4PSI4MCIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSI0NzAiIHk9IjMyNSIgY2xhc3M9InQiPndyaXRlIGRlc2lnbjwvdGV4dD4KICAgIDxwYXRoIGQ9Ik0yMDUsMzAwIEwyNTgsMjYyIiBjbGFzcz0icmQiLz4KICAgIDxwYXRoIGQ9Ik00NDAsMzAwIEwzODcsMjYyIiBjbGFzcz0icmQiLz4KICAgIDxwYXRoIGQ9Ik0xNzUsMzQ2IEwxNzUsMzgwIiBjbGFzcz0id3IiLz4KICAgIDxwYXRoIGQ9Ik00NzAsMzQ2IEw0NzAsMzgwIiBjbGFzcz0id3IiLz4KCiAgICA8cmVjdCB4PSI3MCIgeT0iMzg2IiB3aWR0aD0iMjEwIiBoZWlnaHQ9IjUyIiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMTc1IiB5PSI0MDciIGNsYXNzPSJ0Ij5zcGVjcy8gZGVsdGE8L3RleHQ+CiAgICA8dGV4dCB4PSIxNzUiIHk9IjQyNCIgY2xhc3M9InMiPkFEREVEIC8gTU9ESUZJRUQgLyBSRU1PVkVEPC90ZXh0PgogICAgPHJlY3QgeD0iMzcwIiB5PSIzODYiIHdpZHRoPSIyMDAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSI0NzAiIHk9IjQwNyIgY2xhc3M9InQiPmRlc2lnbi5tZDwvdGV4dD4KICAgIDx0ZXh0IHg9IjQ3MCIgeT0iNDI0IiBjbGFzcz0icyI+aW50ZXJuYWwgYXBwcm9hY2g8L3RleHQ+CgogICAgPGVsbGlwc2UgY3g9IjMyMCIgY3k9IjQ5OCIgcng9Ijc4IiByeT0iMjYiIGNsYXNzPSJhY3QiLz4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iNTAzIiBjbGFzcz0idCI+d3JpdGUgdGFza3M8L3RleHQ+CiAgICA8cGF0aCBkPSJNMjY4LDQ4NiBMMTk2LDQ0NiIgY2xhc3M9InJkIi8+CiAgICA8cGF0aCBkPSJNMzc0LDQ4NiBMNDQ4LDQ0NiIgY2xhc3M9InJkIi8+CiAgICA8cGF0aCBkPSJNMzIwLDUyNCBMMzIwLDU1NCIgY2xhc3M9IndyIi8+CgogICAgPHJlY3QgeD0iMjE1IiB5PSI1NjAiIHdpZHRoPSIyMTAiIGhlaWdodD0iNDYiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjU4MCIgY2xhc3M9InQiPnRhc2tzLm1kPC90ZXh0PgogICAgPHRleHQgeD0iMzIwIiB5PSI1OTYiIGNsYXNzPSJzIj4tIFsgXSBjaGVja2JveGVzPC90ZXh0PgoKICAgIDxlbGxpcHNlIGN4PSIzMjAiIGN5PSI2NjgiIHJ4PSI4OCIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjY3MyIgY2xhc3M9InQiPmFwcGx5IChpbXBsZW1lbnQpPC90ZXh0PgogICAgPHBhdGggZD0iTTI5Niw2NDIgTDI5Niw2MTAiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTM0OCw2NDIgTDM0OCw2MTAiIGNsYXNzPSJ3ciIvPgogICAgPHBhdGggZD0iTTQxMCw2NjQgTDQ2NCw2NjQiIGNsYXNzPSJ3ciIvPgogICAgPHJlY3QgeD0iNDcwIiB5PSI2NDIiIHdpZHRoPSIxNjAiIGhlaWdodD0iNDgiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSI1NTAiIHk9IjY2MiIgY2xhc3M9InQiPnNvdXJjZSBjb2RlPC90ZXh0PgogICAgPHRleHQgeD0iNTUwIiB5PSI2NzgiIGNsYXNzPSJzIj5pbnRlcm5hbC8sIGF1dG90ZXN0LzwvdGV4dD4KICAgIDxwYXRoIGQ9Ik0yMzIsNjcwIEw0NCw2NzAgTDQ0LDQyNCBMNjIsNDI0IiBjbGFzcz0icmQiLz4KCiAgICA8ZWxsaXBzZSBjeD0iNDAwIiBjeT0iODM4IiByeD0iNzgiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iNDAwIiB5PSI4NDMiIGNsYXNzPSJ0Ij5hcmNoaXZlPC90ZXh0PgogICAgPHBhdGggZD0iTTQwMCw4NjQgTDQwMCw4ODAgTDE2LDg4MCBMMTYsNDAwIEw2Miw0MDAiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTMyMiw4MzggTDMwNiw4MzgiIGNsYXNzPSJ3ciIvPgogICAgPHJlY3QgeD0iMTIwIiB5PSI4MTIiIHdpZHRoPSIxODAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIyMTAiIHk9IjgzMyIgY2xhc3M9InQiPmNoYW5nZXMvYXJjaGl2ZS88L3RleHQ+CiAgICA8dGV4dCB4PSIyMTAiIHk9Ijg0OSIgY2xhc3M9InMiPiZsdDtkYXRlJmd0Oy0mbHQ7Y2hhbmdlLWlkJmd0Oy88L3RleHQ+CiAgICA8cGF0aCBkPSJNNDc4LDgzMiBMNjUwLDgzMiBMNjUwLDY3IEw0NDgsNjciIGNsYXNzPSJ3ciIvPgogIDwvZz4KCiAgPHJlY3QgeD0iODUwIiB5PSIyOTYiIHdpZHRoPSIyNTIiIGhlaWdodD0iMTQyIiByeD0iOCIgZmlsbD0idmFyKC0tc3VyZmFjZS0xKSIgc3Ryb2tlPSJ2YXIoLS1ib3JkZXIpIi8+CiAgPHJlY3QgeD0iODUwIiB5PSIyOTYiIHdpZHRoPSI0IiBoZWlnaHQ9IjE0MiIgZmlsbD0idmFyKC0tdGV4dC1hY2NlbnQpIi8+CiAgPHRleHQgeD0iODY2IiB5PSIzMTkiIGNsYXNzPSJjaCI+cHJvcG9zZTwvdGV4dD4KICA8dGV4dCB4PSI4NjYiIHk9IjM0MiIgY2xhc3M9ImNtIj4vb3BzeDpwcm9wb3NlPC90ZXh0PgogIDx0ZXh0IHg9Ijg2NiIgeT0iMzU2IiBjbGFzcz0iY3MiPmFsbCBmb3VyIGFydGlmYWN0cyBpbiBvbmUgc2hvdDwvdGV4dD4KICA8dGV4dCB4PSI4NjYiIHk9IjM3NiIgY2xhc3M9ImNtIj4vb3BzeDp1cGRhdGU8L3RleHQ+CiAgPHRleHQgeD0iODY2IiB5PSIzOTAiIGNsYXNzPSJjcyI+cmV2aXNlIGFydGlmYWN0cywga2VlcCB0aGVtIGNvaGVyZW50PC90ZXh0PgogIDx0ZXh0IHg9Ijg2NiIgeT0iNDEyIiBjbGFzcz0iY2IiPlBSIDEg4oCUIHBsYW5uaW5nIG9ubHk8L3RleHQ+CiAgPHRleHQgeD0iODY2IiB5PSI0MjciIGNsYXNzPSJjcyI+bWVyZ2VkIGJlZm9yZSBhbnkgY29kZSBpcyB3cml0dGVuPC90ZXh0PgoKICA8cmVjdCB4PSI4NTAiIHk9IjYwNiIgd2lkdGg9IjI1MiIgaGVpZ2h0PSIxMjYiIHJ4PSI4IiBmaWxsPSJ2YXIoLS1zdXJmYWNlLTEpIiBzdHJva2U9InZhcigtLWJvcmRlcikiLz4KICA8cmVjdCB4PSI4NTAiIHk9IjYwNiIgd2lkdGg9IjQiIGhlaWdodD0iMTI2IiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICA8dGV4dCB4PSI4NjYiIHk9IjYyOSIgY2xhc3M9ImNoIj5hcHBseTwvdGV4dD4KICA8dGV4dCB4PSI4NjYiIHk9IjY1MiIgY2xhc3M9ImNtIj4vb3BzeDphcHBseTwvdGV4dD4KICA8dGV4dCB4PSI4NjYiIHk9IjY2NiIgY2xhc3M9ImNzIj5pbXBsZW1lbnQgdGFza3MsIHRpY2sgdGhlIGJveGVzPC90ZXh0PgogIDx0ZXh0IHg9Ijg2NiIgeT0iNzIyIiBjbGFzcz0iY2IiPlBSIDLigKZuIOKAlCBvbmUgcGVyIHBoYXNlLCBpbiBvcmRlcjwvdGV4dD4KCiAgPHJlY3QgeD0iODUwIiB5PSI3ODYiIHdpZHRoPSIyNTIiIGhlaWdodD0iMTEyIiByeD0iOCIgZmlsbD0idmFyKC0tc3VyZmFjZS0xKSIgc3Ryb2tlPSJ2YXIoLS1ib3JkZXIpIi8+CiAgPHJlY3QgeD0iODUwIiB5PSI3ODYiIHdpZHRoPSI0IiBoZWlnaHQ9IjExMiIgZmlsbD0idmFyKC0tdGV4dC1hY2NlbnQpIi8+CiAgPHRleHQgeD0iODY2IiB5PSI4MDkiIGNsYXNzPSJjaCI+YXJjaGl2ZTwvdGV4dD4KICA8dGV4dCB4PSI4NjYiIHk9IjgzMiIgY2xhc3M9ImNtIj4vb3BzeDphcmNoaXZlPC90ZXh0PgogIDx0ZXh0IHg9Ijg2NiIgeT0iODQ2IiBjbGFzcz0iY3MiPmRlbHRhIG1lcmdlZCBpbnRvIG9wZW5zcGVjL3NwZWNzLzwvdGV4dD4KICA8dGV4dCB4PSI4NjYiIHk9Ijg2OCIgY2xhc3M9ImNiIj5GaW5hbCBQUiDigJQgdHJ1dGggY2hhbmdlcyBoZXJlPC90ZXh0PgogIDx0ZXh0IHg9Ijg2NiIgeT0iODgzIiBjbGFzcz0iY3MiPmNsb3NlIHRoZSBpc3N1ZSB3aXRoIGEgcG9pbnRlcjwvdGV4dD4KCiAgPGVsbGlwc2UgY3g9IjYyIiBjeT0iOTMwIiByeD0iMzIiIHJ5PSIxMyIgY2xhc3M9ImFjdCIvPgogIDx0ZXh0IHg9IjYyIiB5PSI5MzQiIGNsYXNzPSJsZ2MiPmFjdGl2aXR5PC90ZXh0PgogIDxyZWN0IHg9IjEyMiIgeT0iOTE3IiB3aWR0aD0iNzAiIGhlaWdodD0iMjYiIHJ4PSI1IiBjbGFzcz0iYXJ0Ii8+CiAgPHRleHQgeD0iMTU3IiB5PSI5MzQiIGNsYXNzPSJsZ2MiPmFydGlmYWN0PC90ZXh0PgogIDxwYXRoIGQ9Ik0yMTYsOTMwIEwyNjgsOTMwIiBjbGFzcz0icmQiLz4KICA8dGV4dCB4PSIyOTgiIHk9IjkzNCIgY2xhc3M9ImxnIj5yZWFkczwvdGV4dD4KICA8cGF0aCBkPSJNMzQ4LDkzMCBMNDAwLDkzMCIgY2xhc3M9IndyIi8+CiAgPHRleHQgeD0iNDMwIiB5PSI5MzQiIGNsYXNzPSJsZyI+d3JpdGVzPC90ZXh0Pgo8L3N2Zz4K" alt="OpenSpec workflow" width="1120"/>
+<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzQwIDk2MCIgd2lkdGg9IjEzNDAiIGhlaWdodD0iOTYwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik9wZW5TcGVjIHdvcmtmbG93OiBhY3Rpdml0aWVzIGFuZCBhcnRpZmFjdHMiPgogIDx0aXRsZT5PcGVuU3BlYyB3b3JrZmxvdyDigJQgYWN0aXZpdGllcyBhbmQgYXJ0aWZhY3RzPC90aXRsZT4KICA8ZGVmcz4KICAgIDxtYXJrZXIgaWQ9ImoxIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS1ib3JkZXItc3Ryb25nZXIpIi8+CiAgICA8L21hcmtlcj4KICAgIDxtYXJrZXIgaWQ9ImoyIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8c3R5bGU+CiAgICBzdmcgewogICAgICAtLXN1cmZhY2UtMDogI2ZmZmZmZjsKICAgICAgLS1zdXJmYWNlLTE6ICNmNWY3ZmE7CiAgICAgIC0tc3VyZmFjZS0yOiAjZmZmZmZmOwogICAgICAtLWJvcmRlcjogI2Q2ZGFlMTsKICAgICAgLS1ib3JkZXItc3Ryb25nOiAjYTliMWJkOwogICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzc5ODM4ZjsKICAgICAgLS10ZXh0LXByaW1hcnk6ICMxYjFmMjQ7CiAgICAgIC0tdGV4dC1zZWNvbmRhcnk6ICM0MTRhNTQ7CiAgICAgIC0tdGV4dC1tdXRlZDogIzZiNzQ4MDsKICAgICAgLS10ZXh0LWFjY2VudDogIzFmNmZlYjsKICAgICAgLS1mb250LXNhbnM6IC1hcHBsZS1zeXN0ZW0sIEJsaW5rTWFjU3lzdGVtRm9udCwgIlNlZ29lIFVJIiwgSGVsdmV0aWNhLCBBcmlhbCwgc2Fucy1zZXJpZjsKICAgICAgLS1mb250LW1vbm86IHVpLW1vbm9zcGFjZSwgU0ZNb25vLVJlZ3VsYXIsICJTRiBNb25vIiwgTWVubG8sIENvbnNvbGFzLCBtb25vc3BhY2U7CiAgICAgIGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LXNhbnMpOwogICAgICBiYWNrZ3JvdW5kOiB2YXIoLS1zdXJmYWNlLTApOwogICAgfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykgewogICAgICBzdmcgewogICAgICAgIC0tc3VyZmFjZS0wOiAjMTQxODFkOwogICAgICAgIC0tc3VyZmFjZS0xOiAjMWIyMDI3OwogICAgICAgIC0tc3VyZmFjZS0yOiAjMjMyYTMzOwogICAgICAgIC0tYm9yZGVyOiAjMzMzYzQ3OwogICAgICAgIC0tYm9yZGVyLXN0cm9uZzogIzRiNTc2NTsKICAgICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzhiOTVhMzsKICAgICAgICAtLXRleHQtcHJpbWFyeTogI2U4ZWNmMTsKICAgICAgICAtLXRleHQtc2Vjb25kYXJ5OiAjYzJjOWQyOwogICAgICAgIC0tdGV4dC1tdXRlZDogIzkwOTlhNTsKICAgICAgICAtLXRleHQtYWNjZW50OiAjNWFhMGZmOwogICAgICB9CiAgICB9CiAgICAuYXJ0IHsgZmlsbDogdmFyKC0tc3VyZmFjZS0yKTsgc3Ryb2tlOiB2YXIoLS1ib3JkZXItc3Ryb25nKTsgfQogICAgLmFjdCB7IGZpbGw6IHZhcigtLXN1cmZhY2UtMSk7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgfQogICAgLnQgICB7IGZvbnQtc2l6ZTogMTNweDsgZm9udC13ZWlnaHQ6IDYwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogICAgLnN0ICB7IGZvbnQtc2l6ZTogOS41cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgbGV0dGVyLXNwYWNpbmc6IC4zcHg7IH0KICAgIC5zICAgeyBmb250LXNpemU6IDEwLjVweDsgZmlsbDogdmFyKC0tdGV4dC1tdXRlZCk7IHRleHQtYW5jaG9yOiBtaWRkbGU7IH0KICAgIC5yZCAgeyBmaWxsOiBub25lOyBzdHJva2U6IHZhcigtLWJvcmRlci1zdHJvbmdlcik7IHN0cm9rZS13aWR0aDogMS41OyBtYXJrZXItZW5kOiB1cmwoI2oxKTsgfQogICAgLndyICB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgc3Ryb2tlLWRhc2hhcnJheTogNiA0OyBtYXJrZXItZW5kOiB1cmwoI2oyKTsgfQogICAgLmNoICB7IGZvbnQtc2l6ZTogMTIuNXB4OyBmb250LXdlaWdodDogNzAwOyBmaWxsOiB2YXIoLS10ZXh0LWFjY2VudCk7IGxldHRlci1zcGFjaW5nOiAuM3B4OyB9CiAgICAuY20gIHsgZm9udC1zaXplOiAxMC41cHg7IGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LW1vbm8pOyBmaWxsOiB2YXIoLS10ZXh0LXByaW1hcnkpOyB9CiAgICAuY3MgIHsgZm9udC1zaXplOiAxMHB4OyBmaWxsOiB2YXIoLS10ZXh0LW11dGVkKTsgfQogICAgLmNiICB7IGZvbnQtc2l6ZTogMTFweDsgZm9udC13ZWlnaHQ6IDcwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgfQogICAgLmdycCB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDI7IH0KICAgIC5nbCAgeyBmb250LXNpemU6IDEycHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgbGV0dGVyLXNwYWNpbmc6IC40cHg7IH0KICAgIC5oZCAgeyBmb250LXNpemU6IDE1cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtcHJpbWFyeSk7IH0KICAgIC5sZyAgeyBmb250LXNpemU6IDEwcHg7IGZpbGw6IHZhcigtLXRleHQtc2Vjb25kYXJ5KTsgfQogICAgLmxnYyB7IGZvbnQtc2l6ZTogMTBweDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogICAgLmdhdGUgeyBmaWxsOiB2YXIoLS1zdXJmYWNlLTEpOyBzdHJva2U6IHZhcigtLXRleHQtYWNjZW50KTsgc3Ryb2tlLXdpZHRoOiAxLjU7IHN0cm9rZS1kYXNoYXJyYXk6IDMgMjsgfQogIDwvc3R5bGU+CgogIDxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxMzQwIiBoZWlnaHQ9Ijk2MCIgZmlsbD0idmFyKC0tc3VyZmFjZS0wKSIvPgogIDx0ZXh0IHg9IjE2IiB5PSIyMiIgY2xhc3M9ImhkIj5PcGVuU3BlYyDigJQgYWN0aXZpdGllcyAob3ZhbHMpIGFuZCBhcnRpZmFjdHMgKGJveGVzKTwvdGV4dD4KCiAgPHJlY3QgeD0iMzAiIHk9IjYwIiB3aWR0aD0iMTQyIiBoZWlnaHQ9IjY0IiByeD0iNyIgZmlsbD0idmFyKC0tc3VyZmFjZS0yKSIgc3Ryb2tlPSJ2YXIoLS10ZXh0LW11dGVkKSIgc3Ryb2tlLWRhc2hhcnJheT0iMyAzIi8+CiAgPHRleHQgeD0iMTAxIiB5PSI4MCIgY2xhc3M9InN0Ij4mIzE3MTt2b2xhdGlsZSYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9Ijk3IiBjbGFzcz0idCI+bWVtb3J5PC90ZXh0PgogIDx0ZXh0IHg9IjEwMSIgeT0iMTEyIiBjbGFzcz0icyI+dW5kZXJzdGFuZGluZyBvZjwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjEyMyIgY2xhc3M9InMiPndoYXQgdG8gYnVpbGQ8L3RleHQ+CgogIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxOTAiIHJ4PSI3MiIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgPHRleHQgeD0iMTAxIiB5PSIxOTUiIGNsYXNzPSJ0Ij5leHBsb3JlPC90ZXh0PgogIDxwYXRoIGQ9Ik0xMDEsMTY0IEwxMDEsMTMwIiBjbGFzcz0id3IiLz4KICA8cGF0aCBkPSJNMTAxLDIxNiBMMTAxLDI5NiIgY2xhc3M9InJkIi8+CgogIDxyZWN0IHg9IjMwIiB5PSIzMDIiIHdpZHRoPSIxNDIiIGhlaWdodD0iNTgiIHJ4PSI3IiBjbGFzcz0iYXJ0IiBzdHJva2UtZGFzaGFycmF5PSI1IDQiLz4KICA8dGV4dCB4PSIxMDEiIHk9IjMyMSIgY2xhc3M9InN0Ij4mIzE3MTtvcHRpb25hbCYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjMzOCIgY2xhc3M9InQiPkdpdEh1YiBJc3N1ZTwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjM1MyIgY2xhc3M9InMiPnRoZSBwYWluPC90ZXh0PgogIDxwYXRoIGQ9Ik0yMzYsMzIwIEwxNzgsMzIwIiBjbGFzcz0icmQiLz4KICA8cGF0aCBkPSJNMjM2LDkyIEwxNzgsOTIiIGNsYXNzPSJyZCIvPgogIDxwYXRoIGQ9Ik01ODAsODY0IEw1ODAsODk2IEwxOTAsODk2IEwxOTAsMzQ0IEwxNzgsMzQ0IiBjbGFzcz0id3IiLz4KCiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTgwLDApIj4KICAgIDxyZWN0IHg9IjYwIiB5PSIxMDQiIHdpZHRoPSI3NjAiIGhlaWdodD0iNTE2IiByeD0iMTYiIGNsYXNzPSJncnAiLz4KICAgIDx0ZXh0IHg9Ijc0IiB5PSIxMjYiIGNsYXNzPSJnbCI+cHJvcG9zZTwvdGV4dD4KCiAgICA8cmVjdCB4PSIyMDAiIHk9IjQyIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjUwIiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI2NCIgY2xhc3M9InQiPm9wZW5zcGVjL3NwZWNzLzwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iODEiIGNsYXNzPSJzIj5jdXJyZW50IHRydXRoIOKAlCBob3cgbWFpbiBiZWhhdmVzPC90ZXh0PgoKICAgIDxlbGxpcHNlIGN4PSIzMjAiIGN5PSIxNTAiIHJ4PSI3OCIgcnk9IjMwIiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjE0NiIgY2xhc3M9InN0Ij4mIzE3MTtlbnRyeSBwb2ludCYjMTg3OzwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iMTYzIiBjbGFzcz0idCI+bmV3PC90ZXh0PgogICAgPHBhdGggZD0iTTMyMCwxMjAgTDMyMCw5NiIgY2xhc3M9InJkIi8+CiAgICA8cGF0aCBkPSJNMzIwLDE4MCBMMzIwLDIwNiIgY2xhc3M9IndyIi8+CgogICAgPHJlY3QgeD0iMjEwIiB5PSIyMTIiIHdpZHRoPSIyMjAiIGhlaWdodD0iNDYiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjIzMiIgY2xhc3M9InQiPnByb3Bvc2FsLm1kPC90ZXh0PgogICAgPHRleHQgeD0iMzIwIiB5PSIyNDgiIGNsYXNzPSJzIj53aHkgKyBzY29wZTwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iMTc1IiBjeT0iMzIwIiByeD0iODAiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iMTc1IiB5PSIzMjUiIGNsYXNzPSJ0Ij53cml0ZSBzcGVjPC90ZXh0PgogICAgPGVsbGlwc2UgY3g9IjQ3MCIgY3k9IjMyMCIgcng9IjgwIiByeT0iMjYiIGNsYXNzPSJhY3QiLz4KICAgIDx0ZXh0IHg9IjQ3MCIgeT0iMzI1IiBjbGFzcz0idCI+d3JpdGUgZGVzaWduPC90ZXh0PgogICAgPHBhdGggZD0iTTIwNSwzMDAgTDI1OCwyNjIiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTQ0MCwzMDAgTDM4NywyNjIiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTE3NSwzNDYgTDE3NSwzODAiIGNsYXNzPSJ3ciIvPgogICAgPHBhdGggZD0iTTQ3MCwzNDYgTDQ3MCwzODAiIGNsYXNzPSJ3ciIvPgoKICAgIDxyZWN0IHg9IjcwIiB5PSIzODYiIHdpZHRoPSIyMTAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIxNzUiIHk9IjQwNyIgY2xhc3M9InQiPnNwZWNzLyBkZWx0YTwvdGV4dD4KICAgIDx0ZXh0IHg9IjE3NSIgeT0iNDI0IiBjbGFzcz0icyI+QURERUQgLyBNT0RJRklFRCAvIFJFTU9WRUQ8L3RleHQ+CiAgICA8cmVjdCB4PSIzNzAiIHk9IjM4NiIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1MiIgcng9IjciIGNsYXNzPSJhcnQiLz4KICAgIDx0ZXh0IHg9IjQ3MCIgeT0iNDA3IiBjbGFzcz0idCI+ZGVzaWduLm1kPC90ZXh0PgogICAgPHRleHQgeD0iNDcwIiB5PSI0MjQiIGNsYXNzPSJzIj5pbnRlcm5hbCBhcHByb2FjaDwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iNzAwIiBjeT0iMzIwIiByeD0iODgiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iNzAwIiB5PSIzMjUiIGNsYXNzPSJ0Ij53cml0ZSBwcmluY2lwbGVzPC90ZXh0PgogICAgPHBhdGggZD0iTTYyOCwzMDQgTDQzNiwyNDAiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTcwMCwzNDYgTDcwMCwzODAiIGNsYXNzPSJ3ciIvPgogICAgPHJlY3QgeD0iNjA1IiB5PSIzODYiIHdpZHRoPSIxOTAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSI3MDAiIHk9IjQwNyIgY2xhc3M9InQiPmNvbmNlcHRzIGRvY3M8L3RleHQ+CiAgICA8dGV4dCB4PSI3MDAiIHk9IjQyNCIgY2xhc3M9InMiPnByaW5jaXBsZXMgKyBtZWNoYW5pc21zPC90ZXh0PgoKICAgIDxlbGxpcHNlIGN4PSIzMjAiIGN5PSI0OTgiIHJ4PSI3OCIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjUwMyIgY2xhc3M9InQiPndyaXRlIHRhc2tzPC90ZXh0PgogICAgPHBhdGggZD0iTTI2OCw0ODYgTDE5Niw0NDYiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTM3NCw0ODYgTDQ0OCw0NDYiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTMyMCw1MjQgTDMyMCw1NTQiIGNsYXNzPSJ3ciIvPgoKICAgIDxyZWN0IHg9IjIxNSIgeT0iNTYwIiB3aWR0aD0iMjEwIiBoZWlnaHQ9IjQ2IiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI1ODAiIGNsYXNzPSJ0Ij50YXNrcy5tZDwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iNTk2IiBjbGFzcz0icyI+LSBbIF0gY2hlY2tib3hlczwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iMzIwIiBjeT0iNzA0IiByeD0iODgiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI3MDkiIGNsYXNzPSJ0Ij5pbXBsZW1lbnQ8L3RleHQ+CiAgICA8cGF0aCBkPSJNMjk2LDY3OCBMMjk2LDYxMCIgY2xhc3M9InJkIi8+CiAgICA8cGF0aCBkPSJNMzQ4LDY3OCBMMzQ4LDYxMCIgY2xhc3M9IndyIi8+CiAgICA8cmVjdCB4PSIyNTAiIHk9IjYzMiIgd2lkdGg9IjE0MCIgaGVpZ2h0PSIyNiIgcng9IjEzIiBjbGFzcz0iZ2F0ZSIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI2NDkiIGNsYXNzPSJsZ2MiPnBsYW4tYXBwcm92ZWQ8L3RleHQ+CiAgICA8cGF0aCBkPSJNNDEwLDcwMCBMNDY0LDcwMCIgY2xhc3M9IndyIi8+CiAgICA8cmVjdCB4PSI0NzAiIHk9IjY3OCIgd2lkdGg9IjE2MCIgaGVpZ2h0PSI0OCIgcng9IjciIGNsYXNzPSJhcnQiLz4KICAgIDx0ZXh0IHg9IjU1MCIgeT0iNjk4IiBjbGFzcz0idCI+c291cmNlIGNvZGU8L3RleHQ+CiAgICA8dGV4dCB4PSI1NTAiIHk9IjcxNCIgY2xhc3M9InMiPmludGVybmFsLywgYXV0b3Rlc3QvPC90ZXh0PgogICAgPHBhdGggZD0iTTIzMiw3MDYgTDQ0LDcwNiBMNDQsNDI0IEw2Miw0MjQiIGNsYXNzPSJyZCIvPgoKICAgIDxlbGxpcHNlIGN4PSI0MDAiIGN5PSI4MzgiIHJ4PSI3OCIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSI0MDAiIHk9Ijg0MyIgY2xhc3M9InQiPmFyY2hpdmU8L3RleHQ+CiAgICA8cGF0aCBkPSJNNDAwLDg2NCBMNDAwLDg4MCBMMTYsODgwIEwxNiw0MDAgTDYyLDQwMCIgY2xhc3M9InJkIi8+CiAgICA8cGF0aCBkPSJNMzIyLDgzOCBMMzA2LDgzOCIgY2xhc3M9IndyIi8+CiAgICA8cmVjdCB4PSIxMjAiIHk9IjgxMiIgd2lkdGg9IjE4MCIgaGVpZ2h0PSI1MiIgcng9IjciIGNsYXNzPSJhcnQiLz4KICAgIDx0ZXh0IHg9IjIxMCIgeT0iODMzIiBjbGFzcz0idCI+Y2hhbmdlcy9hcmNoaXZlLzwvdGV4dD4KICAgIDx0ZXh0IHg9IjIxMCIgeT0iODQ5IiBjbGFzcz0icyI+Jmx0O2RhdGUmZ3Q7LSZsdDtjaGFuZ2UtaWQmZ3Q7LzwvdGV4dD4KICAgIDxwYXRoIGQ9Ik00NzgsODMyIEw4NjAsODMyIEw4NjAsNjcgTDQ0OCw2NyIgY2xhc3M9IndyIi8+CiAgPC9nPgoKICA8cmVjdCB4PSIxMDcwIiB5PSIyOTYiIHdpZHRoPSIyNTIiIGhlaWdodD0iMTU2IiByeD0iOCIgZmlsbD0idmFyKC0tc3VyZmFjZS0xKSIgc3Ryb2tlPSJ2YXIoLS1ib3JkZXIpIi8+CiAgPHJlY3QgeD0iMTA3MCIgeT0iMjk2IiB3aWR0aD0iNCIgaGVpZ2h0PSIxNTYiIGZpbGw9InZhcigtLXRleHQtYWNjZW50KSIvPgogIDx0ZXh0IHg9IjEwODYiIHk9IjMxOSIgY2xhc3M9ImNoIj5wcm9wb3NlPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjM0MiIgY2xhc3M9ImNtIj4vanFwcC1wcm9wb3NlPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjM1NiIgY2xhc3M9ImNzIj5hbGwgYXJ0aWZhY3RzLCBpbmNsdWRpbmcgY29uY2VwdHMgZG9jczwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSIzNzYiIGNsYXNzPSJjbSI+L2pxcHAtcmV2aXNlPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjM5MCIgY2xhc3M9ImNzIj5hbWVuZCB0aGUgcGxhbiwgcmViYXNlIHRoZSBzdGFjazwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI0MTIiIGNsYXNzPSJjYiI+cGxhbiBQUiDigJQgYm90dG9tIG9mIHRoZSBzdGFjazwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI0MjciIGNsYXNzPSJjcyI+bGFiZWwgaXQgcGxhbi1hcHByb3ZlZCB3aGVuIGFncmVlZDwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI0NDEiIGNsYXNzPSJjcyI+bmV2ZXIgbWVyZ2VkIG9uIGl0cyBvd248L3RleHQ+CgogIDxyZWN0IHg9IjEwNzAiIHk9IjYzNiIgd2lkdGg9IjI1MiIgaGVpZ2h0PSIxMTIiIHJ4PSI4IiBmaWxsPSJ2YXIoLS1zdXJmYWNlLTEpIiBzdHJva2U9InZhcigtLWJvcmRlcikiLz4KICA8cmVjdCB4PSIxMDcwIiB5PSI2MzYiIHdpZHRoPSI0IiBoZWlnaHQ9IjExMiIgZmlsbD0idmFyKC0tdGV4dC1hY2NlbnQpIi8+CiAgPHRleHQgeD0iMTA4NiIgeT0iNjU5IiBjbGFzcz0iY2giPmltcGxlbWVudDwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI2ODIiIGNsYXNzPSJjbSI+L2pxcHAtaW1wbGVtZW50PC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjY5NiIgY2xhc3M9ImNzIj5vbmUgcGhhc2UsIHRpY2sgaXRzIGJveGVzPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjcxOCIgY2xhc3M9ImNiIj5waGFzZSBQUnMg4oCUIHN0YWNrZWQgb24gdGhlIHBsYW48L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iNzMzIiBjbGFzcz0iY3MiPm9ubHkgYWZ0ZXIgcGxhbi1hcHByb3ZlZDwvdGV4dD4KCiAgPHJlY3QgeD0iMTA3MCIgeT0iNzgwIiB3aWR0aD0iMjUyIiBoZWlnaHQ9IjE2MCIgcng9IjgiIGZpbGw9InZhcigtLXN1cmZhY2UtMSkiIHN0cm9rZT0idmFyKC0tYm9yZGVyKSIvPgogIDxyZWN0IHg9IjEwNzAiIHk9Ijc4MCIgd2lkdGg9IjQiIGhlaWdodD0iMTYwIiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICA8dGV4dCB4PSIxMDg2IiB5PSI4MDMiIGNsYXNzPSJjaCI+YXJjaGl2ZSwgdGhlbiBsYW5kPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjgyNiIgY2xhc3M9ImNtIj4vanFwcC1hcmNoaXZlPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9Ijg0MCIgY2xhc3M9ImNzIj5kZWx0YSBtZXJnZWQgaW50byBvcGVuc3BlYy9zcGVjcy88L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iODU4IiBjbGFzcz0iY2IiPmFyY2hpdmUgUFIg4oCUIHRvcCBvZiB0aGUgc3RhY2s8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iODgyIiBjbGFzcz0iY20iPi9qcXBwLWxhbmQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iODk2IiBjbGFzcz0iY3MiPnJlYWR5IHRoZSBkcmFmdHMsIG1lcmdlIHRoZSB3aG9sZSBzdGFjazwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI5MTAiIGNsYXNzPSJjcyI+aW50byBtYWluIGF0IG9uY2U8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iOTI4IiBjbGFzcz0iY3MiPmNsb3NlIHRoZSBpc3N1ZSB3aXRoIGEgcG9pbnRlcjwvdGV4dD4KCiAgPGVsbGlwc2UgY3g9IjYyIiBjeT0iOTMwIiByeD0iMzIiIHJ5PSIxMyIgY2xhc3M9ImFjdCIvPgogIDx0ZXh0IHg9IjYyIiB5PSI5MzQiIGNsYXNzPSJsZ2MiPmFjdGl2aXR5PC90ZXh0PgogIDxyZWN0IHg9IjEyMiIgeT0iOTE3IiB3aWR0aD0iNzAiIGhlaWdodD0iMjYiIHJ4PSI1IiBjbGFzcz0iYXJ0Ii8+CiAgPHRleHQgeD0iMTU3IiB5PSI5MzQiIGNsYXNzPSJsZ2MiPmFydGlmYWN0PC90ZXh0PgogIDxwYXRoIGQ9Ik0yMTYsOTMwIEwyNjgsOTMwIiBjbGFzcz0icmQiLz4KICA8dGV4dCB4PSIyOTgiIHk9IjkzNCIgY2xhc3M9ImxnIj5yZWFkczwvdGV4dD4KICA8cGF0aCBkPSJNMzQ4LDkzMCBMNDAwLDkzMCIgY2xhc3M9IndyIi8+CiAgPHRleHQgeD0iNDMwIiB5PSI5MzQiIGNsYXNzPSJsZyI+d3JpdGVzPC90ZXh0PgogIDxyZWN0IHg9IjQ5MCIgeT0iOTE3IiB3aWR0aD0iNzAiIGhlaWdodD0iMjYiIHJ4PSIxMyIgY2xhc3M9ImdhdGUiLz4KICA8dGV4dCB4PSI1MjUiIHk9IjkzNCIgY2xhc3M9ImxnYyI+Z2F0ZTwvdGV4dD4KPC9zdmc+Cg==" alt="OpenSpec workflow" width="1340"/>
 </div>
 </div>
 <div class="paragraph">
 <p>In the diagram, ovals are <em>activities</em> and boxes are <em>artifacts</em>.
-Every arrow starts at an activity: a solid arrow means the activity reads the artifact, and a dashed arrow means it writes to it.</p>
+Every arrow starts at an activity: a solid arrow means the activity reads the artifact, and a dashed arrow means it writes to it.
+A dashed pill is a <em>gate</em>: the arrows through it are allowed only once the condition it names holds.</p>
 </div>
 <div class="paragraph">
 <p>Two artifacts are outside the repository.</p>
@@ -1388,31 +1479,62 @@ Every arrow starts at an activity: a solid arrow means the activity reads the ar
 </div>
 </div>
 <div class="sect2">
-<h3 id="_where_the_contract_lives">Where the Contract Lives</h3>
+<h3 id="_what_is_written_where">What Is Written Where</h3>
 <div class="paragraph">
-<p>The specification is the contract, and it lives in exactly one place at a time.</p>
+<p>Each kind of statement has exactly one home, and each home gets a different depth of human review.</p>
 </div>
-<div class="ulist">
-<ul>
-<li>
-<p>While a change is in progress, in <code>openspec/changes/&lt;change-id&gt;/specs/&lt;capability&gt;/spec.md</code>, written as a delta.</p>
-</li>
-<li>
-<p>After the change is archived, in <code>openspec/specs/&lt;capability&gt;/spec.md</code>, merged into the current truth.</p>
-</li>
-</ul>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 28.5714%;"/>
+<col style="width: 42.8571%;"/>
+<col style="width: 28.5715%;"/>
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Statement</th>
+<th class="tableblock halign-left valign-top">Home</th>
+<th class="tableblock halign-left valign-top">Human review</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Principles of the language, and the mechanisms users observe, such as the evaluation pipeline, with diagrams</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>tools/etc/docs/concepts/</code>, mainly <code>design-principles.adoc</code> and <code>evaluation-model.adoc</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Careful: this is where judgement is needed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Normative requirements</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>openspec/specs/</code>, or a change’s delta while the change is in progress</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Careful for each <code>SHALL</code> sentence</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Examples of the requirements</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Scenarios in the delta, each traceable to an autotest case</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Review the autotest inputs and expected outputs rather than the prose</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The internal approach: data structures, algorithms, risks, rejected alternatives</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The change’s <code>design.md</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The overall mechanism only, not the details</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implementation steps</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The change’s <code>tasks.md</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Light; the tests check the result</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>A <strong>principle</strong> is a rule that explains many requirements at once, such as "control keys never appear in the output".
+State it once, in the concepts documentation, and let requirements refer to it.
+Scenarios are instances, not principles.</p>
 </div>
 <div class="paragraph">
-<p>Nothing else is normative.
-Neither the issue, nor <code>proposal.md</code>, nor <code>design.md</code> states what the system must do.
-When a document and the implementation disagree, that is a decision to be made, not a discrepancy to be silently edited away.</p>
+<p>When a document and the implementation disagree, that is a decision to be made, not a discrepancy to be silently edited away.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_the_three_planning_artifacts">The Three Planning Artifacts</h3>
-<div class="paragraph">
-<p>The artifacts differ in what they are <em>about</em>, not in who writes them.</p>
-</div>
+<h3 id="_the_planning_artifacts">The Planning Artifacts</h3>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><code>proposal.md</code></dt>
@@ -1421,15 +1543,23 @@ When a document and the implementation disagree, that is a decision to be made, 
 </dd>
 <dt class="hdlist1"><code>specs/</code> delta</dt>
 <dd>
-<p>Externally observable behaviour, as requirements and scenarios.
-This is the external design.</p>
+<p>Edit operations on <code>openspec/specs/</code>, applied when the change is archived.
+A delta is not a diff: its unit is a whole requirement.
+<code>ADDED</code> introduces a requirement, <code>MODIFIED</code> replaces one with its complete new text including every scenario to keep, <code>REMOVED</code> deletes one with a reason, and <code>RENAMED</code> changes a name.
+Archiving drops any text outside these sections, so prose and diagrams do not belong here.</p>
 </dd>
 <dt class="hdlist1"><code>design.md</code></dt>
 <dd>
-<p>The internal approach — data structures, algorithms, risks, and rejected alternatives.
-This is the internal design.</p>
+<p>The internal approach, and the reasoning behind it.</p>
+</dd>
+<dt class="hdlist1"><code>tasks.md</code></dt>
+<dd>
+<p>The phases of the implementation, one per phase pull request.</p>
 </dd>
 </dl>
+</div>
+<div class="paragraph">
+<p>The concepts documentation is edited in the same plan, not afterwards.</p>
 </div>
 <div class="paragraph">
 <p>Requirements use a fixed shape that <code>openspec validate --all --strict</code> enforces.</p>
@@ -1469,63 +1599,119 @@ The system SHALL &lt;observable behavior&gt;.
 Not every issue becomes a change, and a small self-evident change needs no issue.</p>
 </div>
 <div class="paragraph">
-<p>At archive time, close the issue with a pointer to the specification that now answers it.
+<p>When the change merges, close the issue with a pointer to the specification that now answers it.
 Do not copy the conclusion into the issue: two documents claiming to be the specification will drift.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_pull_requests">Pull Requests</h3>
+<h3 id="_when_a_change_is_needed">When a Change Is Needed</h3>
 <div class="paragraph">
-<p>Planning and implementation are separated, so that design is reviewed as markdown before it is reviewed as code.</p>
+<p>A <strong>change</strong> is one OpenSpec change folder, <code>openspec/changes/&lt;change-id&gt;/</code>, together with the code, tests, and documentation that make it true.</p>
+</div>
+<div class="paragraph">
+<p>Use a change when the observable behaviour of JSON++ or of the commands changes.
+A refactoring, or a bug fix that restores documented behaviour, needs no change: <code>/jqpp-fix</code> opens one pull request against <code>main</code>, with a regression test.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_one_change_one_stack">One Change, One Stack</h3>
+<div class="paragraph">
+<p>A change is delivered as one <strong>stack</strong>: a chain of pull requests, each based on the one below it, created with <a href="https://gh.io/stacks"><code>gh stack</code></a>.
+The stack merges into <code>main</code> as a unit, so <code>main</code> never holds a plan without its code, nor code without its specification.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>main
+ └─ plan        openspec/changes/&lt;change-id&gt;/ and the concepts documentation
+     └─ phase 1
+         └─ phase 2 ...
+             └─ archive   delta merged into openspec/specs/, change folder moved</pre>
+</div>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>PR 1 — planning.</strong>
-Contains only <code>openspec/changes/&lt;change-id&gt;/</code>.
-Merged <strong>before</strong> any implementation begins.
-This is where semantics are argued.</p>
+<p><strong>Plan pull request.</strong>
+Contains the change folder and the edits to the concepts documentation.
+This is where semantics are argued.
+When the plan is agreed, add the <code>plan-approved</code> label.
+GitHub does not let authors approve their own pull requests, so the label is the approval.</p>
 </li>
 <li>
-<p><strong>PR 2 to n — implementation.</strong>
-One per phase in <code>tasks.md</code>, merged in order.
+<p><strong>Phase pull requests.</strong>
+One per phase in <code>tasks.md</code>, opened only after the plan carries <code>plan-approved</code>.
 Each ticks off its own checkboxes.</p>
 </li>
 <li>
-<p><strong>Final PR — archive.</strong>
-The delta is merged into <code>openspec/specs/</code> and the change folder is moved.
-This is the moment the recorded truth changes, so it is reviewed on its own.</p>
+<p><strong>Archive pull request.</strong>
+Merges the delta into <code>openspec/specs/</code> and moves the change folder to <code>openspec/changes/archive/</code>.
+Opened with <code>/jqpp-archive</code> when every phase is done and the autotest suite passes.
+It changes the recorded truth, so review it on its own before landing.</p>
+</li>
+<li>
+<p><strong>Land.</strong>
+<code>/jqpp-land</code> merges the whole stack with <code>gh stack merge</code>, in one all-or-nothing operation.
+Merging only part of a stack is not allowed; reject a pull request that does.</p>
 </li>
 </ol>
 </div>
 <div class="paragraph">
-<p>Merging PR 1 into <code>main</code> does not make <code>main</code> lie.
-<code>openspec/changes/</code> is by definition pending work; only <code>openspec/specs/</code> claims to describe reality.</p>
+<p>Every pull request in a stack stays a draft until <code>/jqpp-land</code> asks to land the stack.
+A draft cannot be merged, so no pull request lands on its own by accident, while CI still runs on it and the <code>plan-approved</code> label can still be added.
+<code>/jqpp-land</code> first checks what the question depends on, such as CI and the <code>plan-approved</code> label; only then does it mark the whole stack ready for review, which is the request to land it, and ask.</p>
 </div>
 <div class="paragraph">
-<p>Two consequences worth knowing.</p>
+<p>A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.</p>
+</div>
+<div class="paragraph">
+<p>Consequences worth knowing.</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p><code>tasks.md</code> is shared state, so concurrent implementation PRs conflict.
-Sequence them.</p>
+<p>A change lives on its branches until it is finished, so keep changes small enough to finish.
+Rebase the stack on <code>main</code> with <code>gh stack rebase</code> when <code>main</code> moves.</p>
 </li>
 <li>
-<p>If implementation shows the spec was wrong, amend the spec in its own PR before continuing.
+<p>If implementation shows the plan was wrong, run <code>/jqpp-revise</code>.
+It removes <code>plan-approved</code>, amends the plan pull request, and rebases the phases above it; add the label again once the amended plan is agreed.
 That makes the change visible as a decision.</p>
+</li>
+<li>
+<p>Every pull request in a stack is checked by CI against the branch below it.
+Branch protection is evaluated against <code>main</code> when the stack merges.</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p>Branch names follow the existing convention, <code>&lt;type&gt;/&lt;slug&gt;-&lt;issue&gt;</code>, for example <code>spec/array-composition-84</code>.</p>
+<p>Branches in a stack are named after the change ID, because the change ID always exists while an issue is optional.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>change/&lt;change-id&gt;/plan</code></p>
+</li>
+<li>
+<p><code>change/&lt;change-id&gt;/phase-&lt;n&gt;</code>, where <code>&lt;n&gt;</code> is the number of the section in <code>tasks.md</code></p>
+</li>
+<li>
+<p><code>change/&lt;change-id&gt;/archive</code></p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The issue number, if there is one, goes in the description of the plan pull request.
+Git cannot hold both <code>change/&lt;change-id&gt;</code> and <code>change/&lt;change-id&gt;/plan</code>, so never create a branch named after the change ID alone.</p>
+</div>
+<div class="paragraph">
+<p>A single pull request outside a stack uses <code>&lt;type&gt;/&lt;slug&gt;-&lt;issue&gt;</code>, for example <code>fix/yq-underscore-67</code>.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_continuous_integration">Continuous Integration</h3>
 <div class="paragraph">
 <p><code>.github/workflows/ci.yml</code> runs on every pull request, on every push to <code>main</code>, and every Monday on <code>main</code>.
-The weekly run catches new vulnerability advisories and new Go releases; it never starts a release.
+The weekly run catches new vulnerability advisories and new Go releases.
 It always runs to completion; a change that touches only documentation (<code><strong>.md</strong></code>, <code>.adoc</code>, <code>openspec/</code>, <code>tools/etc/docs/</code>) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.</p>
 </div>
 <div class="ulist">
@@ -1584,45 +1770,95 @@ Configure a branch protection rule (or ruleset) for <code>main</code> that requi
 <div class="sect2">
 <h3 id="_releases">Releases</h3>
 <div class="paragraph">
-<p>Every merge to <code>main</code> that changes what ships produces a release automatically; there is nothing to run by hand.</p>
+<p>A release is chosen, not automatic.
+Merging to <code>main</code> publishes nothing.</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p>CI runs on the merge commit.</p>
+<p>Pick a commit on <code>main</code> whose CI passed, normally the merge of a finished stack.</p>
 </li>
 <li>
-<p>If CI passes, <code>tag-release.yml</code> runs for that commit.
-It does nothing if a newer commit has already landed on <code>main</code>, because that commit’s own run will release it.</p>
+<p>Run the <strong>Release</strong> workflow (<code>.github/workflows/release.yml</code>) with that commit, from the Actions tab or with <code>gh workflow run release.yml -f commit=&lt;sha&gt;</code>.
+Leaving the commit empty releases the tip of <code>main</code>.
+Run it from <code>main</code>; it refuses to run from another branch.
+It refuses a commit that is not on <code>main</code>, whose CI did not pass on <code>main</code>, that is already released, or that is older than the latest release.</p>
 </li>
 <li>
-<p>It compares the commit with the latest release tag using <code>tools/bin/release-needed</code>.
-Only changes that can alter a binary warrant a release: Go sources outside <code>*_test.go</code> files under <code>cmd/</code> and <code>internal/</code>, <code>go.mod</code>, <code>go.sum</code>, and the <code>tools/bin/version</code> and <code>tools/bin/revision</code> scripts.
-Everything else, including documentation, <code>openspec/</code>, autotest fixtures and <code>.github/</code>, is skipped.
-If the build comes to depend on another path, add it to <code>tools/bin/release-needed</code>.</p>
+<p>It compares the commit with the latest release tag using <code>tools/bin/release-needed</code>, and warns if nothing that can alter a binary has changed.</p>
 </li>
 <li>
-<p>Otherwise it bumps the patch version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), and runs the autotest suite against the Linux binary that will be published.</p>
+<p>It bumps the patch version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), and runs the autotest suite against the Linux binary that will be published.</p>
 </li>
 <li>
 <p>Only then does it push the tag and create the GitHub release, with the binaries, a <code>checksums.txt</code> and a signed provenance attestation.</p>
 </li>
+<li>
+<p>It then publishes the documentation from the same tag with <code>publish-docs.yml</code>, so the published documentation describes the released binary.</p>
+</li>
 </ol>
 </div>
 <div class="paragraph">
-<p>To move to a new minor or major version, push a tag such as <code>v0.1.0</code> yourself.
-Pushing a tag does not build a release: the next merge that changes what ships is released as <code>v0.1.1</code>, continuing from the highest existing tag.</p>
+<p>To publish a documentation fix without waiting for the next release, run <code>publish-docs.yml</code> by hand with the ref to build from.</p>
 </div>
 <div class="paragraph">
-<p>Documentation is published by <code>publish-docs.yml</code>, only when files that feed the documentation have changed.</p>
+<p>To move to a new minor or major version, give it as the <code>version</code> input, for example <code>gh workflow run release.yml -f commit=&lt;sha&gt; -f version=0.1.0</code>.
+It must be newer than the latest release; later releases continue from it, as <code>v0.1.1</code>.
+Do not push version tags by hand: a tagged commit counts as released, so the workflow would refuse to release it.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_commands">Commands</h3>
 <div class="paragraph">
-<p>The activities are driven by slash commands given to a coding agent.
-The <code>openspec</code> CLI is what the agent calls underneath, and what a human uses for inspection.
-These are the workflows of OpenSpec’s default <code>core</code> profile, which is what a contributor gets without configuring anything.</p>
+<p>The <code>jqpp-*</code> skills are the entry points.
+They wrap the OpenSpec skills and <code>gh stack</code>, so a contributor names an activity of this project rather than a sequence of tool invocations.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 50%;"/>
+<col style="width: 50%;"/>
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Skill</th>
+<th class="tableblock halign-left valign-top">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-propose</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Runs <code>tools/bin/precheck</code>, creates the plan branch with <code>gh stack init</code>, generates the planning artifacts with OpenSpec’s propose workflow, drafts the edits to the concepts documentation, and opens the plan pull request.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-implement</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Refuses unless the plan pull request carries <code>plan-approved</code>.
+Adds the next phase branch with <code>gh stack add</code>, implements the phase with OpenSpec’s apply workflow, and opens its pull request.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-revise</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Removes <code>plan-approved</code>, amends the plan pull request with OpenSpec’s update workflow, and rebases the phases above it with <code>gh stack rebase</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-archive</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Refuses unless every task is done.
+Archives the change with OpenSpec’s archive workflow on a top branch, and opens the archive pull request as a draft.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-land</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Checks that CI passed on every pull request of the stack, marks them ready, and, after asking, merges the whole stack with <code>gh stack merge</code>.
+Then closes the issue with a pointer to the specification.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-fix</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Runs <code>tools/bin/precheck</code>, creates a <code>&lt;type&gt;/&lt;slug&gt;-&lt;issue&gt;</code> branch from <code>main</code>, checks that the fix comes with a regression test, and opens one pull request.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Skill names use the <code>jqpp-</code> prefix because a skill name may contain only lowercase letters, digits, and hyphens.
+The skills live in <code>.agents/skills/</code>, where OpenSpec also installs its own, with links from <code>.claude/skills/</code> for Claude Code.
+Each skill names <code>tools/etc/docs/development/workflow.adoc</code> as its authority, so a change to the workflow starts on this page.
+OpenSpec’s own skills remain available for steps that do not touch branches.</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1633,46 +1869,31 @@ These are the workflows of OpenSpec’s default <code>core</code> profile, which
 <thead>
 <tr>
 <th class="tableblock halign-left valign-top">Activity</th>
-<th class="tableblock halign-left valign-top">Slash command</th>
+<th class="tableblock halign-left valign-top">Skill</th>
 <th class="tableblock halign-left valign-top">Notes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">explore</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/opsx:explore</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/openspec-explore</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Conversation only; writes no artifact.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">propose</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/opsx:propose</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Generates all four planning artifacts at once.</p></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">revise</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/opsx:update</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/openspec-update-change</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Edits existing artifacts and propagates the change to the others.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">apply</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/opsx:apply</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Implements tasks and ticks the checkboxes.</p></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">sync</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/opsx:sync</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/openspec-sync-specs</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Merges the delta into <code>openspec/specs/</code> without archiving the change.
-Prefer <code>archive</code>, so that the recorded truth changes in one reviewable step.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">archive</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/opsx:archive</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Merges the delta into <code>openspec/specs/</code>.</p></td>
+Prefer archiving, so that the recorded truth changes in one reviewable step.</p></td>
 </tr>
 </tbody>
 </table>
 <div class="paragraph">
-<p>For inspection outside any activity: <code>openspec list</code>, <code>openspec show</code>, <code>openspec status</code>, <code>openspec view</code>.
+<p>For inspection: <code>/openspec</code> (OpenSpec’s router skill, which answers questions such as "where does this change stand?"), <code>openspec list</code>, <code>openspec show</code>, <code>openspec status</code>, <code>openspec view</code>, and <code>gh stack view</code>.
 <code>openspec validate --all --strict</code> is the structural check, and it runs on every pull request.
 The <code>--all</code> flag is what selects the items to validate; without it the command checks nothing and exits non-zero.
 The objective check on behaviour is the autotest suite.</p>
@@ -1689,7 +1910,7 @@ Anything worth keeping — especially the alternatives that were considered and 
 <p><code>sync</code> writes, and it writes the one file that claims to describe reality.
 It is agent-driven rather than mechanical: it reads the delta and edits <code>openspec/specs/</code> directly, so a scenario can be merged into an existing requirement instead of the requirement being copied wholesale.
 That is also why it sits off the path described above.
-The recorded truth is meant to change in the archive pull request, where it is reviewed on its own, so reach for <code>archive</code> and leave <code>sync</code> for the case where a specification must be corrected before the change is finished.</p>
+The recorded truth is meant to change in the archive pull request, where it is reviewed on its own, so reach for archiving and leave <code>sync</code> for the case where a specification must be corrected before the change is finished.</p>
 </div>
 </div>
 </div>
