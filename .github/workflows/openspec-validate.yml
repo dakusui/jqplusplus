@@ -26,4 +26,6 @@ jobs:
         # --all selects what to validate. Without it the command validates
         # nothing and exits 1 with a usage hint, so it would fail every pull
         # request rather than gate any of them.
-        run: npx --yes @fission-ai/openspec@1 validate --all --strict
+        # The version is pinned in tools/etc/openspec-version, which
+        # tools/bin/precheck also checks, so CI and contributors agree.
+        run: npx --yes "@fission-ai/openspec@$(cat tools/etc/openspec-version)" validate --all --strict

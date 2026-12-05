@@ -21,7 +21,7 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Open a GitHub issue describing the pain (see <<Issues>>).
 
 | Think a problem through without writing anything
-| `/opsx:explore`
+| `/openspec-explore`
 
 | Start a change
 | `/jqpp-propose` -- creates the stack and opens the plan pull request.
@@ -57,7 +57,7 @@ The `jqpp-*` skills run it first and stop if it fails.
 * bash 4 or later, and `jq`
 * `gh` 2.106 or later, authenticated with `gh auth status`
 * The `gh-stack` extension (`gh extension install github/gh-stack`), 0.3 or later
-* `openspec`, at the version the project pins
+* `openspec`, at the version in `tools/etc/openspec-version`
 * Docker, for `tools/bin/gendoc`
 
 === Activities and Artifacts
@@ -304,20 +304,20 @@ OpenSpec's own skills remain available for steps that do not touch branches.
 | Activity | Skill | Notes
 
 | explore
-| `/opsx:explore`
+| `/openspec-explore`
 | Conversation only; writes no artifact.
 
 | revise
-| `/opsx:update`
+| `/openspec-update-change`
 | Edits existing artifacts and propagates the change to the others.
 
 | sync
-| `/opsx:sync`
+| `/openspec-sync-specs`
 | Merges the delta into `openspec/specs/` without archiving the change.
 Prefer archiving, so that the recorded truth changes in one reviewable step.
 |===
 
-For inspection: `openspec list`, `openspec show`, `openspec status`, `openspec view`, and `gh stack view`.
+For inspection: `/openspec` (OpenSpec's router skill, which answers questions such as "where does this change stand?"), `openspec list`, `openspec show`, `openspec status`, `openspec view`, and `gh stack view`.
 `openspec validate --all --strict` is the structural check, and it runs on every pull request.
 The `--all` flag is what selects the items to validate; without it the command checks nothing and exits non-zero.
 The objective check on behaviour is the autotest suite.
