@@ -153,7 +153,13 @@ func readJSON5(path string) (any, *JqModule, error) {
 // readHOCON reads a HOCON file and returns it as a JSON-compatible map.
 // Top-level must be an object.
 func readHOCON(path string) (any, *JqModule, error) {
-	conf, err := hocon.ParseResource(path)
+	// hocon.ParseResource does not close the file it opens, which on Windows
+	// keeps it locked (and its directory undeletable); read it ourselves.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	conf, err := hocon.ParseString(string(data))
 	if err != nil {
 		return nil, nil, err
 	}

@@ -15,7 +15,7 @@ import (
 func LoadAndResolveInheritances(baseDir string, filename string, searchPaths []string) (*NodeEntryValue, error) {
 	sessionDirectory := CreateSessionDirectory()
 	defer func() {
-		err := os.RemoveAll(CreateSessionDirectory())
+		err := os.RemoveAll(sessionDirectory)
 		if err != nil {
 			_, _ = fmt.Fprintln(os.Stderr, fmt.Errorf("failed to remove directory: %s", err))
 		}
@@ -65,7 +65,7 @@ func LoadAndResolveInheritancesRecursively(baseDir string, targetFile string, no
 	{
 		// Materialize local nodes
 		localNodeDirectoryBase := nodepool.SessionDirectory()
-		absDir := filepath.Join(localNodeDirectoryBase, baseDir, targetFile)
+		absDir := SessionSubdirectory(localNodeDirectoryBase, baseDir, targetFile)
 		err := os.MkdirAll(absDir, 0o755)
 		if err != nil {
 			return nil, fmt.Errorf("failed: mkdir temp dir: %w", err)

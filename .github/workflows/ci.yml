@@ -1,0 +1,192 @@
+name: CI
+
+# Runs on pull requests (the merge gate) and again on main, so that the commit
+# a release is cut from has been tested in its merged form. A weekly run on
+# main re-checks against the newest Go and against newly published
+# vulnerabilities, which no pull request causes.
+#
+# The workflow itself always runs and always finishes, so that a required
+# status check can never be left "expected" by a path filter. Documentation-only
+# changes skip the Go jobs through the `changes` job instead, and `CI passed`
+# reports the overall verdict. Require `CI passed` (and `validate`) in branch
+# protection rather than the individual jobs.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'  # Mondays, 05:17 UTC
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request supersedes the older run. Runs on main
+# are never cancelled, so every merge commit gets a complete verdict. The
+# scheduled run has its own group so that it cannot displace a queued push run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && 'schedule' || github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # "code" means anything other than documentation and specifications.
+      # On main, and whenever the range cannot be determined, run everything.
+      - name: Detect whether anything besides documentation changed
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          docs_only='(\.(md|adoc)$|^LICENSE$|^openspec/|^tools/etc/docs/)'
+          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" || echo '?')"
+          if [ -z "$changed" ] || echo "$changed" | grep -Evq "$docs_only"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only documentation changed; skipping the Go jobs."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+
+      # "mod" is the Go version go.mod declares, which is what releases are
+      # built with; "stable" is the newest release. Autotest needs bash and jq,
+      # so it stays off on Windows. Pull requests run the
+      # operating systems on the "mod" version only. The newest Go is checked on
+      # main and on the weekly schedule, because it detects upstream drift, not
+      # a regression a pull request introduced.
+      - name: Choose the test matrix
+        id: matrix
+        run: |
+          base='{"os":"ubuntu-latest","go":"mod","autotest":true},{"os":"macos-latest","go":"mod","autotest":true},{"os":"windows-latest","go":"mod","autotest":false}'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "matrix={\"include\":[${base}]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[${base},{\"os\":\"ubuntu-latest\",\"go\":\"stable\",\"autotest\":false}]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files are not gofmt-formatted (run 'make fmt'):"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Check go.mod and go.sum are tidy
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+  vulncheck:
+    name: Vulnerability scan
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      # Pinned: newer govulncheck releases require a newer Go than go.mod
+      # declares. setup-go v7 sets GOTOOLCHAIN=local, so Go no longer downloads
+      # the newer toolchain on its own and `@latest` fails. Raise the pin when
+      # go.mod's Go version is raised.
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+  test:
+    name: Test (${{ matrix.os }}, Go ${{ matrix.go }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: ${{ matrix.go == 'mod' && 'go.mod' || '' }}
+          go-version: ${{ matrix.go == 'stable' && 'stable' || '' }}
+
+      # macOS ships bash 3.2, but the autotest scripts need 4.4 or newer
+      # (shopt -s inherit_errexit). They call `bash` through PATH, so a
+      # Homebrew bash placed first is picked up.
+      - name: Install a current bash
+        if: matrix.autotest && runner.os == 'macOS'
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+
+      - name: Run unit tests with the race detector
+        run: go test -race ./...
+
+      # The autotest suite invokes bin/jq++, a symlink the binary creates for
+      # itself the first time it runs. `make build` links the binary and then
+      # runs it, so this step is what puts bin/jq++ in place: it is a
+      # prerequisite of the suite, not a convenience.
+      - name: Build
+        if: matrix.autotest
+        run: make build
+
+      # The objective check on behaviour. `go test` alone does not exercise
+      # it. Needs bash, jq and diff, so it runs where they are available.
+      - name: Run the autotest suite
+        if: matrix.autotest
+        run: tools/bin/autotest
+
+  ci-passed:
+    name: CI passed
+    needs: [changes, lint, vulncheck, test]
+    # Always evaluate, so that a failed or cancelled job fails this check
+    # instead of leaving it skipped (a skipped required check counts as met).
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to have succeeded or been skipped
+        run: |
+          echo "changes:   ${{ needs.changes.result }}"
+          echo "lint:      ${{ needs.lint.result }}"
+          echo "vulncheck: ${{ needs.vulncheck.result }}"
+          echo "test:      ${{ needs.test.result }}"
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            exit 1
+          fi

@@ -3,6 +3,16 @@ name: Publish documentation
 on:
   push:
     branches: [main]
+    # Publish only when something that feeds the documentation changed.
+    paths:
+      - '**/*.adoc'
+      - '**/*.md'
+      - 'tools/etc/docs/**'
+      - 'tools/bin/gendoc'
+      - 'tools/bin/pubdoc'
+      - 'tools/lib/**'
+      - 'Makefile'
+      - '.github/workflows/publish-docs.yml'
 
 jobs:
   pubdoc:
@@ -11,7 +21,7 @@ jobs:
       contents: write  # required for pushing to gh-pages
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set origin URL and git config for push
         run: |
