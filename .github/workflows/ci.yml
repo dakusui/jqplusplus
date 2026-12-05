@@ -58,8 +58,12 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # Pinned: newer govulncheck releases require a newer Go than go.mod
+      # declares. setup-go v7 sets GOTOOLCHAIN=local, so Go no longer downloads
+      # the newer toolchain on its own and `@latest` fails. Raise the pin when
+      # go.mod's Go version is raised.
       - name: Run govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
   test:
     name: Test
