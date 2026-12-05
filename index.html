@@ -1522,6 +1522,58 @@ That makes the change visible as a decision.</p>
 </div>
 </div>
 <div class="sect2">
+<h3 id="_continuous_integration">Continuous Integration</h3>
+<div class="paragraph">
+<p><code>.github/workflows/ci.yml</code> runs on every pull request and again on every push to <code>main</code>.
+It has three jobs.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Lint</strong> checks <code>gofmt</code> formatting, runs <code>go vet</code>, and fails if <code>go mod tidy</code> would change <code>go.mod</code> or <code>go.sum</code>.</p>
+</li>
+<li>
+<p><strong>Vulnerability scan</strong> runs <code>govulncheck</code>.</p>
+</li>
+<li>
+<p><strong>Test</strong> runs <code>go test -race ./…​</code>, builds the binary, and runs the autotest suite.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><code>openspec-validate.yml</code> runs <code>openspec validate --all --strict</code> on every pull request.</p>
+</div>
+<div class="paragraph">
+<p>Dependabot proposes weekly updates for Go modules and for GitHub Actions.</p>
+</div>
+<div class="sect3">
+<h4 id="_branch_protection">Branch protection</h4>
+<div class="paragraph">
+<p>CI cannot block a merge by itself; that is a repository setting.
+Configure a branch protection rule (or ruleset) for <code>main</code> that requires these status checks to pass before merging:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>Lint</code></p>
+</li>
+<li>
+<p><code>Vulnerability scan</code></p>
+</li>
+<li>
+<p><code>Test</code></p>
+</li>
+<li>
+<p><code>validate</code> (from the OpenSpec workflow)</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Also require branches to be up to date before merging, so the checks ran against the code that will land.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_commands">Commands</h3>
 <div class="paragraph">
 <p>The activities are driven by slash commands given to a coding agent.

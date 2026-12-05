@@ -446,6 +446,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_the_three_planning_artifacts">The Three Planning Artifacts</a></li>
 <li><a href="#_issues">Issues</a></li>
 <li><a href="#_pull_requests">Pull Requests</a></li>
+<li><a href="#_continuous_integration">Continuous Integration</a></li>
 <li><a href="#_commands">Commands</a></li>
 <li><a href="#_notes_on_two_steps_that_are_easy_to_misread">Notes on Two Steps That Are Easy to Misread</a></li>
 </ul>
@@ -628,6 +629,58 @@ That makes the change visible as a decision.</p>
 </div>
 </div>
 <div class="sect2">
+<h3 id="_continuous_integration">Continuous Integration</h3>
+<div class="paragraph">
+<p><code>.github/workflows/ci.yml</code> runs on every pull request and again on every push to <code>main</code>.
+It has three jobs.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Lint</strong> checks <code>gofmt</code> formatting, runs <code>go vet</code>, and fails if <code>go mod tidy</code> would change <code>go.mod</code> or <code>go.sum</code>.</p>
+</li>
+<li>
+<p><strong>Vulnerability scan</strong> runs <code>govulncheck</code>.</p>
+</li>
+<li>
+<p><strong>Test</strong> runs <code>go test -race ./&#8230;&#8203;</code>, builds the binary, and runs the autotest suite.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><code>openspec-validate.yml</code> runs <code>openspec validate --all --strict</code> on every pull request.</p>
+</div>
+<div class="paragraph">
+<p>Dependabot proposes weekly updates for Go modules and for GitHub Actions.</p>
+</div>
+<div class="sect3">
+<h4 id="_branch_protection">Branch protection</h4>
+<div class="paragraph">
+<p>CI cannot block a merge by itself; that is a repository setting.
+Configure a branch protection rule (or ruleset) for <code>main</code> that requires these status checks to pass before merging:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>Lint</code></p>
+</li>
+<li>
+<p><code>Vulnerability scan</code></p>
+</li>
+<li>
+<p><code>Test</code></p>
+</li>
+<li>
+<p><code>validate</code> (from the OpenSpec workflow)</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Also require branches to be up to date before merging, so the checks ran against the code that will land.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_commands">Commands</h3>
 <div class="paragraph">
 <p>The activities are driven by slash commands given to a coding agent.
@@ -707,7 +760,7 @@ The recorded truth is meant to change in the archive pull request, where it is r
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-11-03 06:44:58 UTC
+Last updated 2026-12-05 07:14:38 UTC
 </div>
 </div>
 </body>
