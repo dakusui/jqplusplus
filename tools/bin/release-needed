@@ -4,17 +4,21 @@
 #
 # Usage: release-needed BASE [HEAD]
 #
-# Prints the changed files that affect the released binaries and exits 0 if
-# there is at least one. Exits 1, printing nothing, if every changed file is
-# documentation, specification or repository metadata that does not alter the
-# binaries.
+# Prints the changed files that can alter a released binary and exits 0 if
+# there is at least one. Exits 1, printing nothing, otherwise.
+#
+# This is an allowlist: a file triggers a release only if it matches the
+# patterns below, so new kinds of file (docs, scripts, test fixtures, CI
+# configuration) skip releases by default. If the build ever starts to depend
+# on another path, for example a go:embed file outside cmd/ and internal/,
+# add it here, or its changes will not be released.
 
 base="${1:?usage: release-needed BASE [HEAD]}"
 head="${2:-HEAD}"
 
-# Files that never change a released binary.
-non_releasing='(\.(md|adoc)$|^LICENSE$|^openspec/|^tools/etc/docs/|^\.github/|^\.claude/|^\.idea/|^\.gitignore$|^\.envrc$)'
+releasing='^(cmd/|internal/|go\.mod$|go\.sum$|tools/bin/(version|revision)$)'
+test_only='_test\.go$'
 
-files="$(git diff --name-only "${base}" "${head}" | grep -Ev "${non_releasing}" || true)"
+files="$(git diff --name-only "${base}" "${head}" | grep -E "${releasing}" | grep -Ev "${test_only}" || true)"
 [[ -n "${files}" ]] || exit 1
 echo "${files}"
