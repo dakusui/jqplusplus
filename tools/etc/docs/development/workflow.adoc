@@ -259,6 +259,7 @@ Merging to `main` publishes nothing.
 . Pick a commit on `main` whose CI passed, normally the merge of a finished stack.
 . Run the *Release* workflow (`.github/workflows/release.yml`) with that commit, from the Actions tab or with `gh workflow run release.yml -f commit=<sha>`.
 Leaving the commit empty releases the tip of `main`.
+Run it from `main`; it refuses to run from another branch.
 It refuses a commit that is not on `main`, whose CI did not pass on `main`, that is already released, or that is older than the latest release.
 . It compares the commit with the latest release tag using `tools/bin/release-needed`, and warns if nothing that can alter a binary has changed.
 . It bumps the patch version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), and runs the autotest suite against the Linux binary that will be published.
@@ -267,8 +268,9 @@ It refuses a commit that is not on `main`, whose CI did not pass on `main`, that
 
 To publish a documentation fix without waiting for the next release, run `publish-docs.yml` by hand with the ref to build from.
 
-To move to a new minor or major version, push a tag such as `v0.1.0` yourself.
-Pushing a tag does not build a release: the next release continues from the highest existing tag, as `v0.1.1`.
+To move to a new minor or major version, give it as the `version` input, for example `gh workflow run release.yml -f commit=<sha> -f version=0.1.0`.
+It must be newer than the latest release; later releases continue from it, as `v0.1.1`.
+Do not push version tags by hand: a tagged commit counts as released, so the workflow would refuse to release it.
 
 === Commands
 

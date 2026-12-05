@@ -12,6 +12,11 @@ on:
         type: string
         required: false
         default: ''
+      version:
+        description: Version to release, such as 0.1.0, to start a new minor or major version (empty for the next patch version)
+        type: string
+        required: false
+        default: ''
 
 # One release at a time, so two runs cannot compute the same version.
 # A run that is waiting is never cancelled by a run that is in progress.
@@ -36,6 +41,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REQUESTED: ${{ inputs.commit }}
+      REQUESTED_VERSION: ${{ inputs.version }}
+      RUN_REF: ${{ github.ref }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -45,6 +52,13 @@ jobs:
       - name: Check the commit and decide the version
         id: decide
         run: |
+          # Run main's definition of this workflow and of the scripts it
+          # calls, not a copy on another branch.
+          if [ "$RUN_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow from main, not ${RUN_REF}."
+            exit 1
+          fi
+
           git fetch --tags --force origin main
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -98,6 +112,20 @@ jobs:
             MINOR=${REST%%.*}
             PATCH=${REST##*.}
             NEW_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
+          fi
+
+          if [ -n "$REQUESTED_VERSION" ]; then
+            WANT=${REQUESTED_VERSION#v}
+            if ! echo "$WANT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error::${REQUESTED_VERSION} is not a version such as 0.1.0."
+              exit 1
+            fi
+            # The requested version must sort after the latest release.
+            if [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "${LATEST#v}" "$WANT" | sort -V | tail -1)" != "$WANT" -o "${LATEST#v}" = "$WANT" ]; then
+              echo "::error::${WANT} is not newer than the latest release ${LATEST}."
+              exit 1
+            fi
+            NEW_VERSION="$WANT"
           fi
 
           git checkout --quiet --detach "$SHA"
