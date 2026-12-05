@@ -6,7 +6,7 @@ metadata:
   version: "1.0"
 ---
 
-Land a stack: its pull requests stop being drafts and merge into `main` in one operation.
+Land a stack: propose landing it by marking its pull requests ready, then, on the user's yes, merge them into `main` in one operation. Ready means "proposed for landing"; a declined proposal or a failed merge returns the stack to draft.
 `tools/etc/docs/development/workflow.adoc` is the authority.
 
 ## Steps
@@ -22,7 +22,7 @@ Land a stack: its pull requests stop being drafts and merge into `main` in one o
 
    If not, say what is missing and stop.
 
-4. **Mark the drafts ready.** `gh pr ready <number>` for each pull request of the stack. Until now they were drafts, so that none could be merged on its own; ready, they are what will be merged, and GitHub evaluates their mergeability and branch protection.
+4. **Propose landing: mark the drafts ready.** `gh pr ready <number>` for each pull request of the stack. Until now they were drafts, so that none could be merged on its own; ready, they are proposed for landing, and GitHub evaluates their mergeability and branch protection.
 
 5. **Ask.** Show the user the stack (`gh stack view`), the pull request it will be merged up to, and whether GitHub reports it mergeable, and ask for confirmation. On anything but a clear yes, return every pull request of the stack to draft (`gh pr ready --undo <number>`) and stop.
 
