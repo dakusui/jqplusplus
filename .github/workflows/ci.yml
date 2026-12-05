@@ -116,12 +116,12 @@ jobs:
       matrix:
         include:
           # "mod" is the Go version go.mod declares, which is what releases
-          # are built with; "stable" is the newest release. Windows is left
-          # out for now: the unit tests fail there on a path-handling bug in
-          # the session temp directory, which is a product fix, not a CI one.
+          # are built with; "stable" is the newest release. Autotest needs
+          # bash and jq, so it stays off on Windows.
           - { os: ubuntu-latest, go: mod, autotest: true }
           - { os: ubuntu-latest, go: stable, autotest: false }
           - { os: macos-latest, go: mod, autotest: true }
+          - { os: windows-latest, go: mod, autotest: false }
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
