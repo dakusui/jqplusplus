@@ -135,7 +135,9 @@ Every merge to `main` that changes what ships produces a release automatically; 
 . If CI passes, `tag-release.yml` runs for that commit.
 It does nothing if a newer commit has already landed on `main`, because that commit's own run will release it.
 . It compares the commit with the latest release tag using `tools/bin/release-needed`.
-Changes to documentation (`*.md`, `*.adoc`, `tools/etc/docs/`), `openspec/`, and `.github/` do not warrant a release.
+Only changes that can alter a binary warrant a release: Go sources outside `*_test.go` files under `cmd/` and `internal/`, `go.mod`, `go.sum`, and the `tools/bin/version` and `tools/bin/revision` scripts.
+Everything else, including documentation, `openspec/`, autotest fixtures and `.github/`, is skipped.
+If the build comes to depend on another path, add it to `tools/bin/release-needed`.
 . Otherwise it bumps the patch version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), and runs the autotest suite against the Linux binary that will be published.
 . Only then does it push the tag and create the GitHub release, with the binaries, a `checksums.txt` and a signed provenance attestation.
 
