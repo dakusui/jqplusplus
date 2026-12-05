@@ -1589,7 +1589,9 @@ It does nothing if a newer commit has already landed on <code>main</code>, becau
 </li>
 <li>
 <p>It compares the commit with the latest release tag using <code>tools/bin/release-needed</code>.
-Changes to documentation (<code><strong>.md</strong></code>, <code>.adoc</code>, <code>tools/etc/docs/</code>), <code>openspec/</code>, and <code>.github/</code> do not warrant a release.</p>
+Only changes that can alter a binary warrant a release: Go sources outside <code>*_test.go</code> files under <code>cmd/</code> and <code>internal/</code>, <code>go.mod</code>, <code>go.sum</code>, and the <code>tools/bin/version</code> and <code>tools/bin/revision</code> scripts.
+Everything else, including documentation, <code>openspec/</code>, autotest fixtures and <code>.github/</code>, is skipped.
+If the build comes to depend on another path, add it to <code>tools/bin/release-needed</code>.</p>
 </li>
 <li>
 <p>Otherwise it bumps the patch version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), and runs the autotest suite against the Linux binary that will be published.</p>
