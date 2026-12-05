@@ -17,7 +17,11 @@ Start a change: one stack whose bottom is the plan pull request.
 
 2. **Is a change needed?** A change is needed when the observable behaviour of JSON++ or of the commands changes. A refactoring, or a fix that restores documented behaviour, is not a change: suggest `/jqpp-fix` and stop.
 
-3. **Start from the current `main`.** The working tree must be clean. Run `git fetch origin`, then bring local `main` up to `origin/main` (`git fetch origin main:main`; if `main` is checked out elsewhere and cannot be updated, stop and tell the user). A stale `main` makes `gh stack init` branch from an old commit.
+3. **Start from the current `main`.** The working tree must be clean. Run `git fetch origin`, then bring local `main` up to `origin/main`, because a stale `main` makes `gh stack init` branch from an old commit:
+   - If the current branch is `main`: `git merge --ff-only origin/main`.
+   - Otherwise: `git fetch origin main:main`. If git refuses because `main` is checked out in another worktree, stop and tell the user to update it there.
+
+   If the fast-forward fails, local `main` has commits of its own: stop and tell the user.
 
 4. **Name the change.** Derive a kebab-case change ID from the request, and ask for the issue number if there is one (an issue is optional). Confirm the ID with the user when it is not obvious.
 

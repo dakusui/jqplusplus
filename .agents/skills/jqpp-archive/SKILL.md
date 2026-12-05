@@ -27,7 +27,7 @@ Finish a change: the archive pull request goes on top of the stack, and the whol
 
 6. **Prepare the merge.** Mark every pull request of the stack ready for review (`gh pr ready`), and check that CI passed on all of them.
 
-7. **Merge the whole stack, after asking.** Show the user the stack (`gh stack view`) and ask for confirmation. Only on a clear yes, run `gh stack merge <archive-pr-number> --yes`, which merges every pull request of the stack in one all-or-nothing operation. Never merge part of a stack.
+7. **Merge the whole stack, after asking.** Show the user the stack (`gh stack view`) and ask for confirmation. Only on a clear yes, run `gh stack merge <archive-pr-number> --merge --yes`, which merges every pull request of the stack in one all-or-nothing operation. Always pass `--merge`: without a method, `gh stack` reuses whichever method was last used on this machine, and this project keeps merge commits. Never merge part of a stack.
 
 8. **Close the issue.** If the change answers an issue, close it with a pointer, not a copy of the conclusion: `gh issue close <n> --comment "Answered by openspec/specs/<capability>/spec.md, merged in #<archive-pr>."`
 
