@@ -188,6 +188,10 @@ Opened when every phase is done and the autotest suite passes.
 `gh stack merge` merges the whole stack in one all-or-nothing operation.
 Merging only part of a stack is not allowed; reject a pull request that does.
 
+Every pull request in a stack stays a draft until the stack is about to merge.
+A draft cannot be merged, so no pull request lands on its own by accident, while CI still runs on it and the `plan-approved` label can still be added.
+`/jqpp-archive` marks the whole stack ready just before it merges it.
+
 Consequences worth knowing.
 
 * A change lives on its branches until it is finished, so keep changes small enough to finish.
