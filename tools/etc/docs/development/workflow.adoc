@@ -35,8 +35,11 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Revise an approved plan
 | `/jqpp-revise` -- amends the plan pull request and rebases the phases above it.
 
-| Finish a change
-| `/jqpp-archive` -- adds the archive pull request and merges the whole stack.
+| Archive a finished change
+| `/jqpp-archive` -- adds the archive pull request on top of the stack.
+
+| Land a stack
+| `/jqpp-land` -- marks every pull request of the stack ready and merges the whole stack.
 
 | Fix something small
 | `/jqpp-fix` -- one pull request against `main` (see <<When a Change Is Needed>>).
@@ -183,14 +186,17 @@ One per phase in `tasks.md`, opened only after the plan carries `plan-approved`.
 Each ticks off its own checkboxes.
 . *Archive pull request.*
 Merges the delta into `openspec/specs/` and moves the change folder to `openspec/changes/archive/`.
-Opened when every phase is done and the autotest suite passes.
-. *Merge.*
-`gh stack merge` merges the whole stack in one all-or-nothing operation.
+Opened with `/jqpp-archive` when every phase is done and the autotest suite passes.
+It changes the recorded truth, so review it on its own before landing.
+. *Land.*
+`/jqpp-land` merges the whole stack with `gh stack merge`, in one all-or-nothing operation.
 Merging only part of a stack is not allowed; reject a pull request that does.
 
-Every pull request in a stack stays a draft until the stack is about to merge.
+Every pull request in a stack stays a draft until the stack lands.
 A draft cannot be merged, so no pull request lands on its own by accident, while CI still runs on it and the `plan-approved` label can still be added.
-`/jqpp-archive` marks the whole stack ready just before it merges it.
+`/jqpp-land` marks the whole stack ready just before it merges it.
+
+A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.
 
 Consequences worth knowing.
 
@@ -280,7 +286,12 @@ Adds the next phase branch with `gh stack add`, implements the phase with OpenSp
 | Removes `plan-approved`, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
 
 | `/jqpp-archive`
-| Archives the change with OpenSpec's archive workflow on a top branch, opens the archive pull request, and, once it is reviewed, merges the whole stack with `gh stack merge`.
+| Refuses unless every task is done.
+Archives the change with OpenSpec's archive workflow on a top branch, and opens the archive pull request as a draft.
+
+| `/jqpp-land`
+| Checks that CI passed on every pull request of the stack, marks them ready, and, after asking, merges the whole stack with `gh stack merge`.
+Then closes the issue with a pointer to the specification.
 
 | `/jqpp-fix`
 | Runs `tools/bin/precheck`, creates a `<type>/<slug>-<issue>` branch from `main`, checks that the fix comes with a regression test, and opens one pull request.
