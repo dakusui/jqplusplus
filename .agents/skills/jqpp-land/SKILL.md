@@ -22,11 +22,11 @@ Land a stack: its pull requests stop being drafts and merge into `main` in one o
 
    If not, say what is missing and stop.
 
-4. **Ask.** Show the user the stack and the pull request it will be merged up to, and ask for confirmation. Continue only on a clear yes.
+4. **Mark the drafts ready.** `gh pr ready <number>` for each pull request of the stack. Until now they were drafts, so that none could be merged on its own; ready, they are what will be merged, and GitHub evaluates their mergeability and branch protection.
 
-5. **Mark the drafts ready.** `gh pr ready <number>` for each pull request of the stack. Until now they were drafts, so that none could be merged on its own.
+5. **Ask.** Show the user the stack (`gh stack view`), the pull request it will be merged up to, and whether GitHub reports it mergeable, and ask for confirmation. On anything but a clear yes, return every pull request of the stack to draft (`gh pr ready --undo <number>`) and stop.
 
-6. **Merge the whole stack.** `gh stack merge <top-pr-number> --merge --yes`, which merges every pull request of the stack in one all-or-nothing operation. Always pass `--merge`: without a method, `gh stack` reuses whichever method was last used on this machine, and this project keeps merge commits. Never merge part of a stack. If the merge fails, report why; the pull requests stay open and nothing has landed.
+6. **Merge the whole stack.** `gh stack merge <top-pr-number> --merge --yes`, which merges every pull request of the stack in one all-or-nothing operation. Always pass `--merge`: without a method, `gh stack` reuses whichever method was last used on this machine, and this project keeps merge commits. Never merge part of a stack. If the merge fails, nothing has landed: return every pull request of the stack to draft, as in step 5, and report why.
 
 7. **Close the issue.** If the change answers an issue, close it with a pointer, not a copy of the conclusion: `gh issue close <n> --comment "Answered by openspec/specs/<capability>/spec.md, merged in #<top-pr>."`
 
