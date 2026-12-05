@@ -4,11 +4,11 @@
 
 Defines how an array in a child document composes with the array it inherits through `$extends` or `$includes`: replacement by default, and the reserved markers that let the author select splicing or index-wise merging at an individual site instead.
 
+A **marker** is one of the exact strings `$super` or `$super*`, written as a direct element of an array value at an ordinary key. An array containing a marker is a **marked array**; one containing none is **unmarked**. The **inherited array** is the value at the same key in the already-resolved parent, for `$extends`, or in the object being included into, for `$includes`.
+
 ## Requirements
 
 ### Requirement: Arrays replace by default
-
-A **marker** is one of the exact strings `$super` or `$super*`, written as a direct element of an array value at an ordinary key. An array containing a marker is a **marked array**; one containing none is **unmarked**. The **inherited array** is the value at the same key in the already-resolved parent, for `$extends`, or in the object being included into, for `$includes`.
 
 When a child document defines an unmarked array at a key that an ancestor also defines, the system SHALL use the child's array as the composed result and discard the inherited array.
 
