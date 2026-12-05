@@ -647,8 +647,8 @@ It always runs to completion; a change that touches only documentation (<code><s
 <p><strong>Vulnerability scan</strong> runs <code>govulncheck</code>, pinned to a version that runs on the Go version in <code>go.mod</code>.</p>
 </li>
 <li>
-<p><strong>Test</strong> runs <code>go test -race ./&#8230;&#8203;</code> on Linux with the Go version from <code>go.mod</code> and with the newest Go, and on macOS with the <code>go.mod</code> version.
-Where bash and <code>jq</code> are available (Linux and macOS with the <code>go.mod</code> version; macOS gets a current bash from Homebrew) it also builds the binary and runs the autotest suite.</p>
+<p><strong>Test</strong> runs <code>go test -race ./&#8230;&#8203;</code> on Linux with the Go version from <code>go.mod</code> and with the newest Go, on macOS with the <code>go.mod</code> version, and on Windows with the <code>go.mod</code> version.
+Where bash and <code>jq</code> are available (Linux and macOS with the <code>go.mod</code> version, not Windows; macOS gets a current bash from Homebrew) it also builds the binary and runs the autotest suite.</p>
 </li>
 <li>
 <p><strong>CI passed</strong> summarizes the jobs above.
@@ -803,7 +803,7 @@ The recorded truth is meant to change in the archive pull request, where it is r
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 08:42:58 UTC
+Last updated 2026-12-05 08:44:37 UTC
 </div>
 </div>
 </body>
