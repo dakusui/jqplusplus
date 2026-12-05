@@ -36,7 +36,7 @@ jobs:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Checkout the commit CI verified
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0  # full history and tags, to find the latest version
@@ -88,7 +88,7 @@ jobs:
 
       - name: Set up Go
         if: steps.decide.outputs.release == 'true'
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -134,7 +134,7 @@ jobs:
 
       - name: Attest build provenance
         if: steps.decide.outputs.release == 'true'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/*
 
