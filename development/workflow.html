@@ -632,7 +632,8 @@ That makes the change visible as a decision.</p>
 <div class="sect2">
 <h3 id="_continuous_integration">Continuous Integration</h3>
 <div class="paragraph">
-<p><code>.github/workflows/ci.yml</code> runs on every pull request and again on every push to <code>main</code>.
+<p><code>.github/workflows/ci.yml</code> runs on every pull request, on every push to <code>main</code>, and every Monday on <code>main</code>.
+The weekly run catches new vulnerability advisories and new Go releases; it never starts a release.
 It always runs to completion; a change that touches only documentation (<code><strong>.md</code>, <code></strong>.adoc</code>, <code>openspec/</code>, <code>tools/etc/docs/</code>) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.</p>
 </div>
 <div class="ulist">
@@ -647,8 +648,9 @@ It always runs to completion; a change that touches only documentation (<code><s
 <p><strong>Vulnerability scan</strong> runs <code>govulncheck</code>, pinned to a version that runs on the Go version in <code>go.mod</code>.</p>
 </li>
 <li>
-<p><strong>Test</strong> runs <code>go test -race ./&#8230;&#8203;</code> on Linux with the Go version from <code>go.mod</code> and with the newest Go, on macOS with the <code>go.mod</code> version, and on Windows with the <code>go.mod</code> version.
-Where bash and <code>jq</code> are available (Linux and macOS with the <code>go.mod</code> version, not Windows; macOS gets a current bash from Homebrew) it also builds the binary and runs the autotest suite.</p>
+<p><strong>Test</strong> runs <code>go test -race ./&#8230;&#8203;</code> on Linux, macOS and Windows with the Go version from <code>go.mod</code>.
+On pushes to <code>main</code> and on the weekly schedule it also runs on Linux with the newest Go, because that detects upstream drift rather than a regression a pull request introduced.
+Where bash and <code>jq</code> are available (Linux and macOS) it also builds the binary and runs the autotest suite; macOS gets a current bash from Homebrew.</p>
 </li>
 <li>
 <p><strong>CI passed</strong> summarizes the jobs above.
@@ -803,7 +805,7 @@ The recorded truth is meant to change in the archive pull request, where it is r
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 08:44:37 UTC
+Last updated 2026-12-05 09:01:08 UTC
 </div>
 </div>
 </body>
