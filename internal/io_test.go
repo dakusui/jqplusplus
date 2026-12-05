@@ -8,7 +8,7 @@ import (
 )
 
 func TestSearchPaths(t *testing.T) {
-	t.Setenv("JF_PATH", "/tmp/p1:/tmp/p2")
+	t.Setenv("JF_PATH", "/tmp/p1"+string(os.PathListSeparator)+"/tmp/p2")
 	searchPaths := SearchPaths()
 	if len(searchPaths) != 2 {
 		t.Fatalf("expected 2 search paths, got %d", len(searchPaths))
