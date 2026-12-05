@@ -102,6 +102,31 @@ That makes the change visible as a decision.
 
 Branch names follow the existing convention, `<type>/<slug>-<issue>`, for example `spec/array-composition-84`.
 
+=== Continuous Integration
+
+`.github/workflows/ci.yml` runs on every pull request and again on every push to `main`.
+It has three jobs.
+
+* *Lint* checks `gofmt` formatting, runs `go vet`, and fails if `go mod tidy` would change `go.mod` or `go.sum`.
+* *Vulnerability scan* runs `govulncheck`.
+* *Test* runs `go test -race ./...`, builds the binary, and runs the autotest suite.
+
+`openspec-validate.yml` runs `openspec validate --all --strict` on every pull request.
+
+Dependabot proposes weekly updates for Go modules and for GitHub Actions.
+
+==== Branch protection
+
+CI cannot block a merge by itself; that is a repository setting.
+Configure a branch protection rule (or ruleset) for `main` that requires these status checks to pass before merging:
+
+* `Lint`
+* `Vulnerability scan`
+* `Test`
+* `validate` (from the OpenSpec workflow)
+
+Also require branches to be up to date before merging, so the checks ran against the code that will land.
+
 === Commands
 
 The activities are driven by slash commands given to a coding agent.
