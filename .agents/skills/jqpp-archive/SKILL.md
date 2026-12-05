@@ -25,7 +25,7 @@ Finish a change: the archive pull request goes on top of the stack, and the whol
 
 5. **Open the archive pull request.** Commit (`docs: archive <change-id>`), then `gh stack submit --auto`. Describe it with `gh pr edit`: which requirements change in `openspec/specs/`, and the pull requests of the stack.
 
-6. **Prepare the merge.** Mark every pull request of the stack ready for review (`gh pr ready`), and check that CI passed on all of them.
+6. **Prepare the merge.** The pull requests of the stack are drafts until now, so that none can be merged on its own. Check that CI passed on all of them; only then mark each ready (`gh pr ready <number>`), as the last step before the merge.
 
 7. **Merge the whole stack, after asking.** Show the user the stack (`gh stack view`) and ask for confirmation. Only on a clear yes, run `gh stack merge <archive-pr-number> --merge --yes`, which merges every pull request of the stack in one all-or-nothing operation. Always pass `--merge`: without a method, `gh stack` reuses whichever method was last used on this machine, and this project keeps merge commits. Never merge part of a stack.
 

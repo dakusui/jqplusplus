@@ -26,6 +26,6 @@ Implement one phase of a change, as one pull request stacked on the previous one
 
 7. **Verify.** `make test`, `make build`, and `tools/bin/autotest` must pass, and `openspec validate --all --strict`.
 
-8. **Open the pull request.** Commit, then `gh stack submit --auto`. Set the title and description with `gh pr edit`: which phase of which change, the tasks it covers, and how it was verified.
+8. **Open the pull request.** Commit, then `gh stack submit --auto`, which opens it as a draft. Leave it a draft; never mark a pull request of a stack ready here. Set the title and description with `gh pr edit`: which phase of which change, the tasks it covers, and how it was verified.
 
 9. **Stop after one phase.** Report the pull request URL and what the next phase is.
