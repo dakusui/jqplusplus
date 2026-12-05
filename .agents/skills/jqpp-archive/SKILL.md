@@ -1,12 +1,13 @@
 ---
 name: jqpp-archive
-description: Finish a jq++ change - archive its OpenSpec change in a pull request at the top of its stack, then merge the whole stack into main at once and close the issue. Use when every phase of a change is done, or the user says "jqpp archive" or wants to finish or land a change.
+description: Archive a finished jq++ change - merge its OpenSpec delta into openspec/specs/ in a draft pull request at the top of its stack, for review before landing. Use when every phase of a change is done, or the user says "jqpp archive".
 metadata:
   author: jqplusplus
   version: "1.0"
 ---
 
-Finish a change: the archive pull request goes on top of the stack, and the whole stack merges into `main` in one operation.
+Archive a change: the archive pull request goes on top of the stack, as a draft.
+It changes the recorded truth, so it is reviewed on its own; `/jqpp-land` merges the stack afterwards.
 `tools/etc/docs/development/workflow.adoc` is the authority.
 
 ## Steps
@@ -23,12 +24,6 @@ Finish a change: the archive pull request goes on top of the stack, and the whol
 
 4. **Archive.** Follow the `openspec-archive-change` skill: merge the delta into `openspec/specs/` and move the change folder to `openspec/changes/archive/`. Check that the concepts documentation and `terminology.adoc` agree with the merged specification. `openspec validate --all --strict`, `make test`, `make build`, and `tools/bin/autotest` must pass.
 
-5. **Open the archive pull request.** Commit (`docs: archive <change-id>`), then `gh stack submit --auto`. Describe it with `gh pr edit`: which requirements change in `openspec/specs/`, and the pull requests of the stack.
+5. **Open the archive pull request.** Commit (`docs: archive <change-id>`), then `gh stack submit --auto`, which opens it as a draft. Leave it a draft. Describe it with `gh pr edit`: which requirements change in `openspec/specs/`, and the pull requests of the stack.
 
-6. **Prepare the merge.** The pull requests of the stack are drafts until now, so that none can be merged on its own. Check that CI passed on all of them; only then mark each ready (`gh pr ready <number>`), as the last step before the merge.
-
-7. **Merge the whole stack, after asking.** Show the user the stack (`gh stack view`) and ask for confirmation. Only on a clear yes, run `gh stack merge <archive-pr-number> --merge --yes`, which merges every pull request of the stack in one all-or-nothing operation. Always pass `--merge`: without a method, `gh stack` reuses whichever method was last used on this machine, and this project keeps merge commits. Never merge part of a stack.
-
-8. **Close the issue.** If the change answers an issue, close it with a pointer, not a copy of the conclusion: `gh issue close <n> --comment "Answered by openspec/specs/<capability>/spec.md, merged in #<archive-pr>."`
-
-9. **Report.** Give the merge commit on `main`. A release is a separate decision: it is made by running the Release workflow on a chosen commit.
+6. **Stop.** Report the pull request URL. Tell the user to review how `openspec/specs/` changes, then run `/jqpp-land` to merge the stack. Do not merge here.
