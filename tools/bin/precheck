@@ -149,12 +149,13 @@ check_docker() {
 # files, so both places are checked and reported separately.
 check_skills() {
   local skill missing="" unlinked=""
-  for skill in openspec openspec-propose openspec-apply-change openspec-archive-change openspec-update-change; do
+  for skill in openspec openspec-propose openspec-apply-change openspec-archive-change openspec-update-change \
+    jqpp-propose jqpp-implement jqpp-revise jqpp-archive jqpp-fix; do
     [[ -f ".agents/skills/${skill}/SKILL.md" ]] || missing="${missing} ${skill}"
     [[ -f ".claude/skills/${skill}/SKILL.md" ]] || unlinked="${unlinked} ${skill}"
   done
   if [[ -n "${missing}" ]]; then
-    ng skills "missing:${missing}; run: openspec update"
+    ng skills "missing:${missing}; run openspec update for openspec-*, and check out .agents/skills/ for jqpp-*"
   elif [[ -n "${unlinked}" ]]; then
     ng skills "not reachable from .claude/skills/:${unlinked}; the links need symlink support (git config core.symlinks true, then check out again)"
   else

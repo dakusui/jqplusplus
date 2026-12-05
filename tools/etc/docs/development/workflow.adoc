@@ -303,6 +303,8 @@ Then closes the issue with a pointer to the specification.
 |===
 
 Skill names use the `jqpp-` prefix because a skill name may contain only lowercase letters, digits, and hyphens.
+The skills live in `.agents/skills/`, where OpenSpec also installs its own, with links from `.claude/skills/` for Claude Code.
+Each skill names `tools/etc/docs/development/workflow.adoc` as its authority, so a change to the workflow starts on this page.
 OpenSpec's own skills remain available for steps that do not touch branches.
 
 |===
