@@ -447,6 +447,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_issues">Issues</a></li>
 <li><a href="#_pull_requests">Pull Requests</a></li>
 <li><a href="#_continuous_integration">Continuous Integration</a></li>
+<li><a href="#_releases">Releases</a></li>
 <li><a href="#_commands">Commands</a></li>
 <li><a href="#_notes_on_two_steps_that_are_easy_to_misread">Notes on Two Steps That Are Easy to Misread</a></li>
 </ul>
@@ -681,6 +682,40 @@ Configure a branch protection rule (or ruleset) for <code>main</code> that requi
 </div>
 </div>
 <div class="sect2">
+<h3 id="_releases">Releases</h3>
+<div class="paragraph">
+<p>Every merge to <code>main</code> that changes what ships produces a release automatically; there is nothing to run by hand.</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>CI runs on the merge commit.</p>
+</li>
+<li>
+<p>If CI passes, <code>tag-release.yml</code> runs for that commit.
+It does nothing if a newer commit has already landed on <code>main</code>, because that commit&#8217;s own run will release it.</p>
+</li>
+<li>
+<p>It compares the commit with the latest release tag using <code>tools/bin/release-needed</code>.
+Changes to documentation (<code><strong>.md</code>, <code></strong>.adoc</code>, <code>tools/etc/docs/</code>), <code>openspec/</code>, and <code>.github/</code> do not warrant a release.</p>
+</li>
+<li>
+<p>Otherwise it bumps the patch version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), and runs the autotest suite against the Linux binary that will be published.</p>
+</li>
+<li>
+<p>Only then does it push the tag and create the GitHub release, with the binaries, a <code>checksums.txt</code> and a signed provenance attestation.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>To move to a new minor or major version, push a tag such as <code>v0.1.0</code> yourself.
+Pushing a tag does not build a release: the next merge that changes what ships is released as <code>v0.1.1</code>, continuing from the highest existing tag.</p>
+</div>
+<div class="paragraph">
+<p>Documentation is published by <code>publish-docs.yml</code>, only when files that feed the documentation have changed.</p>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_commands">Commands</h3>
 <div class="paragraph">
 <p>The activities are driven by slash commands given to a coding agent.
@@ -760,7 +795,7 @@ The recorded truth is meant to change in the archive pull request, where it is r
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 07:14:38 UTC
+Last updated 2026-12-05 07:38:37 UTC
 </div>
 </div>
 </body>
