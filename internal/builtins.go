@@ -3,7 +3,6 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 )
 
 // CreateToPathArrayFunc returns a builtin function descriptor for "topatharray".
@@ -85,27 +84,26 @@ func resolveParent(args []any, expression string, currentPath []any) any {
 }
 
 // CreateRefFunc returns a builtin function descriptor for "ref".
-// The builtin takes one argument: a path array. It returns the value at that
-// path in self; if the value is a string, it is evaluated as an expression.
-// baseDir and searchPaths are used when resolving file references in refs.
+// The builtin takes one argument: a path array. It returns the value of the
+// position at that path, evaluated at that position, as it appears in the output.
+// currentPath and expression are used for error reporting.
 // The returned tuple is (name, minArgs, maxArgs, impl).
-func CreateRefFunc(self any, currentPath []any, expression string, invocationSpec InvocationSpec, baseDir string, searchPaths []string, visited map[string]int) (string, int, int, func(any, []any) any) {
+func CreateRefFunc(evaluator *Evaluator, currentPath []any, expression string) (string, int, int, func(any, []any) any) {
 	return "ref", 1, 1, func(input any, args []any) any {
 		pathArg := args[0]
 		path, ok := pathArg.([]any)
 		if !ok {
 			return fmt.Errorf("expression: %s at %v; ret(%v); %v must be an array", expression, currentPath, args, pathArg)
 		}
-
-		return resolveRef(self, path, currentPath, invocationSpec, expression, baseDir, searchPaths, visited, false)
+		return resolveRef(evaluator, path, expression)
 	}
 }
 
 // CreateRefExprFunc returns a builtin function descriptor for "refexpr".
 // The builtin takes one argument: a path expression string (e.g. "$.foo.bar").
-// It resolves the path and returns the value at that path; string values are
-// evaluated as expressions. The returned tuple is (name, minArgs, maxArgs, impl).
-func CreateRefExprFunc(self any, currentPath []any, expression string, invocationSpec InvocationSpec, visited map[string]int) (string, int, int, func(any, []any) any) {
+// It returns the value of the position at that path, like "ref".
+// The returned tuple is (name, minArgs, maxArgs, impl).
+func CreateRefExprFunc(evaluator *Evaluator, currentPath []any, expression string) (string, int, int, func(any, []any) any) {
 	return "refexpr", 1, 1, func(input any, args []any) any {
 		pathArg := args[0]
 		pathexp, ok := pathArg.(string)
@@ -116,33 +114,29 @@ func CreateRefExprFunc(self any, currentPath []any, expression string, invocatio
 		if err != nil {
 			return err
 		}
-
-		return resolveRef(self, path, currentPath, invocationSpec, expression, "", nil, visited, false)
+		return resolveRef(evaluator, path, expression)
 	}
 }
 
 // CreateRefTagFunc returns a builtin function descriptor for "reftag".
 // The builtin takes one argument: a tag name (string). It searches upward from
-// the current path for an object with that tag and returns the value there;
-// string values are evaluated as expressions. The returned tuple is (name, minArgs, maxArgs, impl).
-func CreateRefTagFunc(self any, currentPath []any, expression string, invocationSpec InvocationSpec, visited map[string]int) (string, int, int, func(any, []any) any) {
+// the current path for the nearest enclosing object that has the tag as a key,
+// and returns the value of that position, like "ref".
+// The returned tuple is (name, minArgs, maxArgs, impl).
+func CreateRefTagFunc(evaluator *Evaluator, currentPath []any, expression string) (string, int, int, func(any, []any) any) {
 	return "reftag", 1, 1, func(input any, args []any) any {
 		tagArg := args[0]
 		tag, ok := tagArg.(string)
 		if !ok {
 			return fmt.Errorf("expression: %s at %v; ret(%v); %v must be a string", expression, currentPath, args, tagArg)
 		}
-		pathLength := len(currentPath) - 1
-		for i := pathLength; i >= 0; i-- {
-			p := append(DeepCopy(currentPath[0:i]).([]any), tag)
-
-			ret := resolveRef(self, p, currentPath, invocationSpec, expression, "", nil, visited, true)
-			if _, ok := ret.(error); !ok {
-				return ret
+		for i := len(currentPath) - 1; i >= 0; i-- {
+			p := appendPath(currentPath[0:i], tag)
+			if evaluator.Has(p) {
+				return resolveRef(evaluator, p, expression)
 			}
 		}
-
-		return fmt.Errorf("tag: '%v' cannot be found from path: %v in obect: %v", tag, currentPath, marshal(self))
+		return fmt.Errorf("tag: '%v' cannot be found from path: %v in obect: %v", tag, currentPath, marshal(evaluator.source))
 	}
 }
 
@@ -169,127 +163,18 @@ func CreateReadFileFunc(self any, currentPath []any, expression string, baseDir 
 	}
 }
 
-// resolveRef looks up the value at path in self. If the value is a string, it
-// is evaluated as an expression (e.g. a reference). visited is used to detect
-// and reject circular references. Returns the value, or an error if the path
-// is missing, already visited, or evaluation fails.
-func resolveRef(self any, path []any, currentPath []any, invocationSpec InvocationSpec, expression string, baseDir string, searchPaths []string, visited map[string]int, resolveComposite bool) any {
-	pathexpr, err := PathArrayToPathExpression(path)
+// resolveRef returns the value of the position path, evaluated at that position.
+// Returns an error if the position does not exist, if it is part of a circular
+// reference, or if its evaluation fails.
+func resolveRef(evaluator *Evaluator, path []any, expression string) any {
+	if !evaluator.Has(path) {
+		return fmt.Errorf("path: %v in expression: %v not found in object: %s", toPathExpression(path), expression, marshal(evaluator.source))
+	}
+	ret, err := evaluator.ValueAt(path)
 	if err != nil {
-		panic(err)
+		return err
 	}
-	if _, ok := visited[pathexpr]; ok {
-		return fmt.Errorf("circular reference detected: %v", formatCirculatingFileLoop(extractVisitedLoop(visited, pathexpr), ""))
-	}
-	visited[pathexpr] = len(visited)
-	if value, ok := GetAtPath(self, path); ok {
-		if resolveComposite {
-			ret, err := resolveReferencedValue(self, value, path, invocationSpec, baseDir, searchPaths, visited, 7)
-			delete(visited, pathexpr)
-			if err != nil {
-				return composeExpressionError(err, expression, currentPath)
-			}
-			return ret
-		}
-		if str, ok := value.(string); ok {
-			ret, err := evaluateString(str, currentPath, self, invocationSpec, baseDir, searchPaths, visited)
-			if err != nil {
-				return composeExpressionError(err, expression, currentPath)
-			}
-			delete(visited, pathexpr)
-			return ret
-		}
-		delete(visited, pathexpr)
-		return value
-	}
-	delete(visited, pathexpr)
-	return fmt.Errorf("path: %v in expression: %v not found in object: %s", toPathExpression(path), expression, marshal(self))
-}
-
-func resolveReferencedValue(
-	self any,
-	value any,
-	path []any,
-	invocationSpec InvocationSpec,
-	baseDir string,
-	searchPaths []string,
-	visited map[string]int,
-	ttl int,
-) (any, error) {
-	if ttl <= 0 {
-		return nil, fmt.Errorf("value at %v could not be fully resolved", toPathExpression(path))
-	}
-	switch v := value.(type) {
-	case string:
-		resolved, err := evaluateString(v, path, self, invocationSpec, baseDir, searchPaths, visited)
-		if err != nil {
-			return nil, err
-		}
-		switch x := resolved.(type) {
-		case string:
-			if strings.HasPrefix(x, prefixEval) || strings.HasPrefix(x, prefixRaw) {
-				return resolveReferencedValue(self, x, path, invocationSpec, baseDir, searchPaths, visited, ttl-1)
-			}
-			return x, nil
-		case map[string]any, []any:
-			return resolveReferencedValue(self, x, path, invocationSpec, baseDir, searchPaths, visited, ttl-1)
-		default:
-			return x, nil
-		}
-	case map[string]any:
-		ret := make(map[string]any, len(v))
-		for key, child := range v {
-			keys, err := resolveReferencedKeys(key, path, self, invocationSpec)
-			if err != nil {
-				return nil, err
-			}
-			for _, resolvedKey := range keys {
-				childPath := append(append([]any{}, path...), resolvedKey)
-				resolvedChild, err := resolveReferencedValue(self, child, childPath, invocationSpec, baseDir, searchPaths, visited, ttl-1)
-				if err != nil {
-					return nil, err
-				}
-				ret[resolvedKey] = DeepCopyAs(resolvedChild)
-			}
-		}
-		return ret, nil
-	case []any:
-		ret := make([]any, len(v))
-		for i, child := range v {
-			childPath := append(append([]any{}, path...), i)
-			resolvedChild, err := resolveReferencedValue(self, child, childPath, invocationSpec, baseDir, searchPaths, visited, ttl-1)
-			if err != nil {
-				return nil, err
-			}
-			ret[i] = resolvedChild
-		}
-		return ret, nil
-	default:
-		return DeepCopyAs(value), nil
-	}
-}
-
-func resolveReferencedKeys(key string, currentPath []any, self any, invocationSpec InvocationSpec) ([]string, error) {
-	if strings.HasPrefix(key, prefixRaw) {
-		return []string{key[len(prefixRaw):]}, nil
-	}
-	if !strings.HasPrefix(key, prefixEval) {
-		return []string{key}, nil
-	}
-
-	expr, expectedType := extractExpressionAndExpectedType(key[len(prefixEval):])
-	if expectedType != String && expectedType != Array {
-		return nil, fmt.Errorf("key expression must evaluate to string or array at %v", toPathExpression(currentPath))
-	}
-
-	spec := FromSpec(&invocationSpec).
-		AddVariable("$cur", currentPath).
-		Build()
-	resolved, err := EvaluateExpression(self, expr, []JSONType{String, Array}, *spec)
-	if err != nil {
-		return nil, err
-	}
-	return toStringArray(resolved), nil
+	return ret
 }
 
 func marshal(v any) any {

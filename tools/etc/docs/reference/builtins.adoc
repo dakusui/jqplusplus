@@ -126,7 +126,12 @@ include::../examples/builtins/parentof/input.json[]
 
 *Signature:* `ref(path_array)`
 
-Returns the value in the current JSON root at the given path array. If that value is a string, it is evaluated as an expression (e.g. another reference or expression). Path array is built from strings (object keys) and integers (array indices). Circular references are detected and reported as errors.
+Returns the value that the position at the given path array has in the output.
+If that position holds an `eval:` expression, the expression is evaluated at that position, not at the position of the caller, so `ref(["y"])` always equals `.y` in the result.
+The returned value is final: strings in it that start with `eval:` or `raw:` are not evaluated again.
+It is a copy, so changing it in the calling expression does not affect the target.
+Path array is built from strings (object keys) and integers (array indices).
+Circular references are detected and reported as errors.
 
 *Example:* `examples/builtins/ref/input.json`
 
@@ -151,7 +156,8 @@ include::../examples/builtins/ref/input.json[]
 
 *Signature:* `refexpr(path_expression_string)`
 
-Like `ref`, but takes a path expression string (e.g. `".foo.bar"`) instead of a path array. Resolves the path from the root and returns the value; if it is a string, that string is evaluated as an expression.
+Like `ref`, but takes a path expression string (e.g. `".foo.bar"`) instead of a path array.
+It returns the same final value as `ref` for the same position.
 
 *Example:* `examples/builtins/refexpr/input.json`
 
@@ -175,7 +181,8 @@ include::../examples/builtins/refexpr/input.json[]
 
 *Signature:* `reftag(tag_name)`
 
-Searches upward from the current path for an object that has a key equal to `tag_name`, then returns the value at that key. If that value is a string, it is evaluated as an expression. Used to implement “tagged” reference points in the tree.
+Searches upward from the current path for the nearest enclosing object that has a key equal to `tag_name`, then returns the value at that key, like `ref`: evaluated at the tag's own position, final, and copied.
+Used to implement “tagged” reference points in the tree.
 
 *Example:* `examples/builtins/reftag/input.json`
 
@@ -196,6 +203,48 @@ include::../examples/builtins/reftag/input.json[]
 }
 ----
 
+==== Reusing a structure
+
+A reference returns a value; it does not reuse the expressions of its target.
+An object obtained with `ref` keeps the values its members have at the target, so a member that depends on its position, such as one that uses `$cur`, has the target's value:
+
+[source,json]
+----
+{
+  "template": { "path": "eval:string:\"/\" + $cur[-2]" },
+  "users": "eval:object:ref([\"template\"])"
+}
+----
+
+Both `.template.path` and `.users.path` are `"/template"`.
+
+To reuse a structure so that its expressions are evaluated where it lands, use `$extends` or `$includes`, for example with a local node:
+
+[source,json]
+----
+{
+  "$local": {
+    "Endpoint": { "path": "eval:string:\"/\" + $cur[-2]" }
+  },
+  "users": { "$extends": ["Endpoint"] },
+  "orders": { "$extends": ["Endpoint"] }
+}
+----
+
+*Result:*
+
+[source,json]
+----
+{
+  "orders": {
+    "path": "/orders"
+  },
+  "users": {
+    "path": "/users"
+  }
+}
+----
+
 == File
 
 === readfile
@@ -203,6 +252,9 @@ include::../examples/builtins/reftag/input.json[]
 *Signature:* `readfile(filename_string)`
 
 Resolves the filename relative to the current file’s directory and search paths, reads the file, and parses its contents as JSON. The result is the parsed JSON value (object, array, string, number, boolean, or null). Often used with `eval:string:` when the file contains a single string to use as a string value.
+
+The parsed content is final: strings in it that start with `eval:` or `raw:` are not evaluated.
+To bring in a file whose expressions should be evaluated, use `$extends` or `$includes`.
 
 The filename extension determines how the file is parsed. Supported extensions are: `.json`, `.json++`, `.jq`, `.yaml`, `.yml`, `.yaml++`, `.yml++`, `.toml`, `.toml++`, `.json5`, `.json5++`, `.conf`, `.hocon`, `.conf++`, `.hocon++`. A filename with no extension is treated as JSON. Any other extension causes an error.
 

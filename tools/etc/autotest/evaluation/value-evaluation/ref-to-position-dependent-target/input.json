@@ -1,0 +1,1 @@
+{"x": "eval:array:ref([\"y\"])", "y": "eval:array:$cur", "z": "eval:array:ref([\"y\"])"}
