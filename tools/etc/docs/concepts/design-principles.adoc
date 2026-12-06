@@ -1,6 +1,6 @@
 == Design Principles
 
-JSON{plus}{plus} was designed around four principles.
+JSON{plus}{plus} was designed around five principles.
 
 === Principle 1 — Completeness and Compatibility
 
@@ -54,3 +54,25 @@ This principle rests on the distinction between _overriding_ and _merging_:
 
 Today the only merge the engine performs is between two objects; every other combination during inheritance is an override.
 Future constructs that extend merging to arrays and atoms are bound by this principle: they merge within a kind and report an error across kinds.
+
+=== Principle 5 — Order-Independent Evaluation
+
+**An expression's result depends only on the document, never on evaluation order:**
+Every value in the composed document has a _position_, the path at which it appears.
+An `eval:` expression is evaluated at its own position: `$cur`, `$curexpr`, `parent`, `parentof`, and relative references all refer to that position.
+
+A _reference_ (`ref`, `refexpr`, or `reftag`) denotes the value at another position, as that position has it in the output.
+`ref(["y"])` is therefore always equal to `.y` in the result, whether or not `.y` has been evaluated when the reference is made, and whatever the order of fields in the document.
+
+[source]
+----
+{ "x": "eval:array:ref([\"y\"])",          "x": ["y"],
+  "y": "eval:array:$cur",              ->  "y": ["y"],
+  "z": "eval:array:ref([\"y\"])" }         "z": ["y"]
+----
+
+Reusing a structure so that its expressions are evaluated somewhere else is a different act from referring to a value.
+In JSON{plus}{plus} it is expressed with structural composition: the expressions of an object brought in by `$extends` or `$includes` are evaluated at the positions where they land.
+
+This principle rules out evaluation strategies whose results depend on when an expression happens to run.
+jq{plus}{plus} meets it by evaluating each position on demand, the first time its value is needed, and remembering the result.

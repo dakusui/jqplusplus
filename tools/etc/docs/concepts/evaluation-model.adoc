@@ -63,7 +63,7 @@ Each stage reads from the result of the previous one; no stage revisits earlier 
                                               |          |         |
                                               |       +--+--+      |
                                               |       | {o} |      |value side evaluation:
-                                              |       +--+--+      |  evaluate eval/raw prefixes on values; repeat until stable
+                                              |       +--+--+      |  evaluate each value on demand at its position; cache it
                                               |          :         |
                                               +----------|---------+
   +----+       +----+                                    |
@@ -171,16 +171,37 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 
 ==== Stage 6 — Value-side evaluation
 
-All string values in the object that start with `eval:` or `raw:` are evaluated.
+All string values in the object that start with `eval:` or `raw:` are evaluated, each at its own _position_, the path at which it appears in the composed document.
 
 - A `raw:` value has its prefix stripped; the remaining string is the final value.
-- An `eval:` value is compiled and executed as a jq expression against the current full object as input.
-  The expression has access to the builtin variables `$cur` and `$curexpr`, and to the JSON{plus}{plus} builtin functions (`ref`, `refexpr`, `reftag`, `parent`, `parentof`, `topatharray`, `topathexpr`, `readfile`).
+- An `eval:` value is compiled and executed as a jq expression.
+  Its input (`.`) is the document as structural composition and key-side evaluation left it, before any value-side evaluation; reading `.x` therefore yields `.x` as written, which may be an unevaluated `eval:` string.
+  To obtain the value `.x` has in the output, use a reference such as `ref(["x"])`.
+  The expression has access to the builtin variables `$cur` and `$curexpr`, which hold its position, and to the JSON{plus}{plus} builtin functions (`ref`, `refexpr`, `reftag`, `parent`, `parentof`, `topatharray`, `topathexpr`, `readfile`).
 
-An `eval:` result may itself be a string starting with `eval:` (for example, when a value is resolved via `ref` and the referenced value is also an expression).
-The stage therefore loops, decrementing its own time-to-live counter (starting at 7) on each pass, re-evaluating until no `eval:` strings remain.
+Values are evaluated _on demand_: a position is evaluated the first time its value is needed, either because the output needs it or because a reference asks for it, and the result is remembered for the rest of the invocation.
 
-Circular references within expressions—where evaluating value A leads back to value A—are detected via a visited-path map that is threaded through the evaluation call chain, and reported as errors immediately.
+[source]
+----
+value of position P
+  |
+  +-- already known?  ---------------------------------> return a copy of it
+  +-- being evaluated? --------------------------------> error: circular reference (chain of positions)
+  +-- otherwise: run the expression at P
+        |   ref(Q) / refexpr / reftag ----------------> value of position Q   (recursively, same procedure)
+        +-- result is another eval: or raw: string ---> run it again at P
+        +-- result is an object or array -------------> each member is a position below P; its
+        |                                                eval: strings are evaluated where they landed
+        +-- remember the result for P
+----
+
+A reference therefore returns the value its target has in the output, computed at the target's own position, and is the same whenever and from wherever it is made.
+The order of fields in the document and the order in which positions happen to be evaluated cannot change any result; this is the link:design-principles.html[order-independent evaluation principle].
+
+An `eval:` result may itself be a string starting with `eval:` or `raw:`; it is evaluated again at the same position until it is not.
+A chain of such re-evaluations that does not end within a fixed number of steps is reported as an error naming the position.
+
+Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions involved.
 
 ==== Stage 7 — Output
 
