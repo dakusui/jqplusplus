@@ -13,6 +13,12 @@ This property ensures that JSON{plus}{plus} can generate any configuration expec
 
 In practice, this means that adopting JSON{plus}{plus} never forces downstream tools to change their expectations about the resulting configuration structure.footnote:[`raw:` is the guaranteed escape mechanism for values or keys that would otherwise be treated as JSON{plus}{plus} control syntax. jq{plus}{plus} also keeps inheritance-time keywords in the `$...` namespace and treats new keyword families as a major-version compatibility change.]
 
+**Reserved keywords are consumed before expression evaluation:**
+`raw:` can guarantee that any key or string value reaches the output because of when each piece of syntax is handled.
+jq{plus}{plus} recognizes reserved keywords such as `$extends`, `$includes`, and `$local`, and markers such as `$super`, during structural composition, and consumes them before expression evaluation begins.
+Escaping happens only during expression evaluation, so a key written `raw:$local` is still inert text while reserved keywords are recognized, and becomes the literal key `$local` only afterwards.
+A construct that removed a reserved keyword after expression evaluation began could not tell it from a literal produced by `raw:`, and would break this principle.
+
 **All JSON{plus}{plus} documents are valid JSON:**
 Moreover, JSON{plus}{plus} documents remain valid JSON, which allows existing parsers and tooling to process them without modification.
 
