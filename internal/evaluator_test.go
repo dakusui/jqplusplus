@@ -123,30 +123,50 @@ func TestEvaluator_InputIsSourceBeforeValueSideEvaluation(t *testing.T) {
 	assertJSONEqual(t, `{"a": "A", "b": 15, "c": "A"}`, ret)
 }
 
-func TestEvaluator_ReferencedValuesAreIndependentCopies(t *testing.T) {
-	e := NewEvaluator(parseJSONObject(t, `{
+func TestEvaluator_UsingReferencedValueKeepsTarget(t *testing.T) {
+	ret := evaluateJSON(t, `{
 	  "a": {"name": "s", "n": 1},
 	  "b": "eval:object:ref([\"a\"]) | .n = 2",
+	  "c": "eval:object:ref([\"a\"]) + {\"extra\": true}",
+	  "d": "eval:object:ref([\"a\"])"
+	}`, EmptyInvocationSpec())
+	assertJSONEqual(t, `{
+	  "a": {"name": "s", "n": 1},
+	  "b": {"name": "s", "n": 2},
+	  "c": {"name": "s", "n": 1, "extra": true},
+	  "d": {"name": "s", "n": 1}
+	}`, ret)
+}
+
+func TestEvaluator_ReturnedDocumentIsIndependentOfItsMemory(t *testing.T) {
+	e := NewEvaluator(parseJSONObject(t, `{
+	  "a": {"name": "s", "n": 1},
 	  "c": "eval:object:ref([\"a\"])"
 	}`), EmptyInvocationSpec(), "", nil)
 	ret, err := e.Evaluate()
 	if err != nil {
 		t.Fatalf("evaluation failed: %v", err)
 	}
-	assertJSONEqual(t, `{"a": {"name": "s", "n": 1}, "b": {"name": "s", "n": 2}, "c": {"name": "s", "n": 1}}`, ret)
+	assertJSONEqual(t, `{"a": {"name": "s", "n": 1}, "c": {"name": "s", "n": 1}}`, ret)
 
-	// Mutating what the evaluator handed out changes neither the other positions
-	// nor what it hands out next.
+	// Inside the evaluator, .c and .a may be one value; in what it hands out,
+	// changing one changes neither the other nor what the evaluator remembers.
 	ret["c"].(map[string]any)["name"] = "changed"
 	ret["a"].(map[string]any)["n"] = 99
-	if ret["b"].(map[string]any)["name"] != "s" {
-		t.Errorf("b shares a value with c: %v", ret["b"])
+	assertJSONEqual(t, `{"name": "s", "n": 99}`, ret["a"])
+	assertJSONEqual(t, `{"name": "changed", "n": 1}`, ret["c"])
+	for _, p := range [][]any{{"a"}, {"c"}} {
+		remembered, err := e.ValueAt(p)
+		if err != nil {
+			t.Fatalf("ValueAt failed: %v", err)
+		}
+		assertJSONEqual(t, `{"name": "s", "n": 1}`, remembered)
 	}
-	again, err := e.ValueAt([]any{"a"})
+	again, err := e.Evaluate()
 	if err != nil {
-		t.Fatalf("ValueAt failed: %v", err)
+		t.Fatalf("evaluation failed: %v", err)
 	}
-	assertJSONEqual(t, `{"name": "s", "n": 1}`, again)
+	assertJSONEqual(t, `{"a": {"name": "s", "n": 1}, "c": {"name": "s", "n": 1}}`, again)
 }
 
 func TestEvaluator_ResultDoesNotDependOnFieldOrder(t *testing.T) {

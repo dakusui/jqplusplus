@@ -18,8 +18,10 @@ import (
 //   - An object or array evaluates each member at the member's own position.
 //   - Anything else evaluates to itself.
 //
-// The source document is never mutated, and values handed out are deep copies,
-// so no two positions share a mutable value.
+// Values are never changed once they are built, so finished positions may
+// share structure with each other and with the source document. Evaluate
+// copies the whole result once, when it hands it to its caller, so that code
+// outside the evaluator cannot change what the evaluator remembers.
 type Evaluator struct {
 	source         map[string]any
 	invocationSpec InvocationSpec
@@ -46,22 +48,20 @@ func NewEvaluator(source map[string]any, invocationSpec InvocationSpec, baseDir 
 	}
 }
 
-// Evaluate returns the whole document with every value-side position evaluated.
+// Evaluate returns the whole document with every value-side position
+// evaluated, as a deep copy that the caller may change freely.
 func (e *Evaluator) Evaluate() (map[string]any, error) {
 	v, err := e.ValueAt([]any{})
 	if err != nil {
 		return nil, err
 	}
-	return v.(map[string]any), nil
+	return DeepCopy(v).(map[string]any), nil
 }
 
-// ValueAt returns a copy of the value of the position path, evaluating it if needed.
+// ValueAt returns the value of the position path, evaluating it if needed.
+// The value may share structure with other positions and must not be changed.
 func (e *Evaluator) ValueAt(path []any) (any, error) {
-	v, err := e.evaluate(normalizePath(path))
-	if err != nil {
-		return nil, err
-	}
-	return DeepCopy(v), nil
+	return e.evaluate(normalizePath(path))
 }
 
 // Has tells whether path names a position in the source document.
@@ -71,7 +71,7 @@ func (e *Evaluator) Has(path []any) bool {
 }
 
 // evaluate returns the value of the position path. The returned value may be
-// shared with the cache and must not be mutated; ValueAt copies it.
+// shared with the cache and must not be changed.
 func (e *Evaluator) evaluate(path []any) (any, error) {
 	key := positionKey(path)
 	if v, ok := e.values[key]; ok {
