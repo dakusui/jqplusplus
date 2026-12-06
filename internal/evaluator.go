@@ -3,6 +3,7 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -103,7 +104,9 @@ func (e *Evaluator) evaluate(path []any) (any, error) {
 		ret = v
 	case map[string]any:
 		m := make(map[string]any, len(x))
-		for k := range x {
+		// Members are visited in key order so that diagnostics, such as the
+		// chain of a circular reference, do not vary from run to run.
+		for _, k := range sortedKeys(x) {
 			v, err := e.evaluate(appendPath(path, k))
 			if err != nil {
 				return nil, err
@@ -160,6 +163,9 @@ func (e *Evaluator) evaluateString(str string, path []any) (any, error) {
 	return ret, nil
 }
 
+// circularReferenceError reports the cycle found when path is asked for while
+// it is still being evaluated: the positions of the pending chain from path's
+// first occurrence onwards, in the order they were entered, then path again.
 func (e *Evaluator) circularReferenceError(from int, path []any) error {
 	chain := make([]string, 0, len(e.pending)-from+1)
 	for _, p := range e.pending[from:] {
@@ -197,4 +203,13 @@ func normalizePath(path []any) []any {
 		ret[i] = seg
 	}
 	return ret
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

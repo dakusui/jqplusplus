@@ -9,5 +9,5 @@
 
 ## 2. Diagnostics
 
-- [ ] 2.1 Report a circular reference with the ordered chain of positions taken from the evaluator's pending chain; verify with negative autotest cases for a two-position cycle and a cycle through `reftag`
-- [ ] 2.2 Remove the "entries left unevaluated" diagnostic and any code left unused by the evaluator; verify `make test`, `make build`, `tools/bin/autotest`, and `openspec validate --all --strict` pass
+- [x] 2.1 Report a circular reference with the ordered chain of positions taken from the evaluator's pending chain; verify with negative autotest cases for a two-position cycle and a cycle through `reftag`
+- [x] 2.2 Remove the "entries left unevaluated" diagnostic and any code left unused by the evaluator; verify `make test`, `make build`, `tools/bin/autotest`, and `openspec validate --all --strict` pass

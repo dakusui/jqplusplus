@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -48,66 +47,6 @@ func TestPaths(t *testing.T) {
 	if !slices.Contains(result, mustBeContained) {
 		t.Errorf("Expected '%s', but got '%s'", mustBeContained, result)
 	}
-}
-
-func TestStringEntries(t *testing.T) {
-	obj := map[string]any{
-		"arr": []any{
-			map[string]any{
-				"k": map[string]any{
-					"v": "Hello!",
-				},
-				"content": map[string]any{
-					"k1": "v1",
-					"k2": "v2",
-				},
-			}}}
-
-	result := StringEntries(obj, func(string) bool { return true })
-
-	// Assuming the order is the same
-
-	for _, e := range result {
-		fmt.Println(e)
-	}
-	/*
-		mustBeContained := ".arr[0].k.v"
-		if !slices.Contains(result, mustBeContained) {
-			t.Errorf("Expected '%s', but got '%s'", mustBeContained, result)
-		}
-
-	*/
-}
-
-func TestStringEntries_StartingWithPrefixes(t *testing.T) {
-	obj := map[string]any{
-		"arr": []any{
-			map[string]any{
-				"k": map[string]any{
-					"v": "eval:string:ref(parentof($cur) + [\"content\"])",
-				},
-				"content": map[string]any{
-					"k1": "v1",
-					"k2": "v2",
-				},
-			}}}
-
-	result := StringEntries(obj, func(v string) bool {
-		return strings.HasPrefix(v, "raw:") || strings.HasPrefix(v, "eval:")
-	})
-
-	// Assuming the order is the same
-
-	for _, e := range result {
-		fmt.Println(e)
-	}
-	/*
-		mustBeContained := ".arr[0].k.v"
-		if !slices.Contains(result, mustBeContained) {
-			t.Errorf("Expected '%s', but got '%s'", mustBeContained, result)
-		}
-
-	*/
 }
 
 func TestDeepCopy_NoCycle(t *testing.T) {
@@ -163,33 +102,4 @@ func TestDeepCopy_PanicsOnCyclicSlice(t *testing.T) {
 	}()
 
 	_ = DeepCopy(s)
-}
-
-func TestContainsCyclicReference_NoCycle(t *testing.T) {
-	v := map[string]any{
-		"a": 1,
-		"b": []any{
-			map[string]any{"k": "v"},
-		},
-	}
-	if ContainsCyclicReference(v) {
-		t.Fatal("ContainsCyclicReference should be false for acyclic value")
-	}
-}
-
-func TestContainsCyclicReference_CyclicMap(t *testing.T) {
-	m := map[string]any{}
-	m["self"] = m
-	if !ContainsCyclicReference(m) {
-		t.Fatal("ContainsCyclicReference should be true for map that references itself")
-	}
-}
-
-func TestContainsCyclicReference_CyclicSlice(t *testing.T) {
-	var s []any
-	s = append(s, nil)
-	s[0] = s
-	if !ContainsCyclicReference(s) {
-		t.Fatal("ContainsCyclicReference should be true for slice that references itself")
-	}
 }

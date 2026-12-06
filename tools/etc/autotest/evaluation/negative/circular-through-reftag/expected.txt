@@ -1,0 +1,4 @@
+ERROR:
+circular reference detected: \.a\.b -> \.tag -> \.a\.b
+reftag..tag..
+evaluation/negative/circular-through-reftag/input.json

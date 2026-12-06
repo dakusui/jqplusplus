@@ -265,23 +265,6 @@ func extractExpressionAndExpectedType(expr string) (string, JSONType) {
 	}
 }
 
-func StringEntries(obj map[string]any, pred func(v string) bool) []Entry {
-	if pred == nil {
-		panic("pred is nil")
-	}
-	entries := Entries(obj, func(path []any) bool {
-		value, ok := GetAtPath(obj, path)
-		if !ok {
-			return false
-		}
-		if _, ok := value.(string); ok {
-			return pred(value.(string))
-		}
-		return false
-	})
-	return entries
-}
-
 func EmptyInvocationSpec() InvocationSpec {
 	return InvocationSpec{}
 }
