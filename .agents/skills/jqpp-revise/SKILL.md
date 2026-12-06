@@ -23,4 +23,4 @@ Amend an agreed plan so that the change is visible as a decision.
 
 6. **Record the decision.** Comment on the plan pull request: what changed in the plan, and why.
 
-7. **Stop.** Tell the user to review the amended plan and add `plan-approved` again when it is agreed. Phases that the revision invalidates need rework through `/jqpp-implement` afterwards.
+7. **Stop.** Tell the user to review the amended plan and add `plan-approved` again when it is agreed. Phases that the revision invalidates need rework through `/jqpp-implement` afterwards. If the stack already has an archive pull request, run `/jqpp-archive` after that rework, so that `openspec/specs/` matches the amended delta.

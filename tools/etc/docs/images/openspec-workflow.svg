@@ -78,7 +78,7 @@
   <text x="101" y="353" class="s">the pain</text>
   <path d="M236,320 L178,320" class="rd"/>
   <path d="M236,92 L178,92" class="rd"/>
-  <path d="M580,864 L580,896 L190,896 L190,344 L178,344" class="wr"/>
+  <path d="M580,864 L580,896 L101,896 L101,366" class="wr"/>
 
   <g transform="translate(180,0)">
     <rect x="60" y="104" width="760" height="516" rx="16" class="grp"/>
