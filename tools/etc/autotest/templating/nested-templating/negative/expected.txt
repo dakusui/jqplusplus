@@ -1,5 +1,5 @@
 ERROR:
 eval:object:ref...a...
 \.a\.key
-cyclic
+circular reference detected
 templating/nested-templating/negative/input.json

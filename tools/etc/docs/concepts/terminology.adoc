@@ -110,6 +110,12 @@ The expression is evaluated against the current JSON root after all structural c
 Expression evaluation applies to both values and keys.
 When a key expression evaluates to an array of strings, one key–value pair is emitted per element.
 
+*Position*:: A position is the path at which a value appears in the composed document; an expression is evaluated at its own position, which `$cur` holds.
+
+*Reference*:: A reference is the use of `ref`, `refexpr`, or `reftag` to obtain the value at another position, as that position has it in the output.
+
+*On-demand evaluation*:: On-demand evaluation is the strategy of evaluating a position the first time its value is needed and remembering the result, so that no result depends on evaluation order.
+
 === Escaping Meta Keywords (`raw:`)
 
 *Escaping* is the mechanism by which a string value or key prefixed with `raw:` is passed through to the output with the prefix stripped, without any evaluation.

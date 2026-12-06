@@ -1,0 +1,3 @@
+ERROR:
+circular reference detected: \.a -> \.b -> \.a
+evaluation/negative/circular-two-positions/input.json

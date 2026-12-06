@@ -41,13 +41,6 @@ func extractVisitedLoop(visited map[string]int, absPath string) []string {
 	return result
 }
 
-func composeExpressionError(err error, expression string, currentPath []any) error {
-	if !strings.Contains(err.Error(), "expression: ") {
-		return fmt.Errorf("%v: expression: %s at %v", err, expression, currentPath)
-	}
-	return err
-}
-
 func composeInheritanceResolutionErr(err error, level string) error {
 	msg := fmt.Sprintf("failed to resolve %s-level inheritances", level)
 	if !strings.Contains(string(err.Error()), msg) {

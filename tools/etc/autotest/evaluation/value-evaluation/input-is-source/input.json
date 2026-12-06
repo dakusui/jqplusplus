@@ -1,0 +1,1 @@
+{"a": "eval:string:\"A\"", "b": "eval:number:.a | length", "c": "eval:string:ref([\"a\"])"}
