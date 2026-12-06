@@ -55,13 +55,13 @@ func TestEval_e(t *testing.T) {
 	}
 }
 
-func TestProcessValueSide(t *testing.T) {
+func TestEvaluator_ExpressionReadsSource(t *testing.T) {
 	input := map[string]any{"a": "Hello", "X": "eval:.a"}
 	//expected := "processedKey" // Replace this with the expected outcome of the input
 
-	result, err := ProcessValueSide(input, 7, EmptyInvocationSpec(), "", nil)
+	result, err := NewEvaluator(input, EmptyInvocationSpec(), "", nil).Evaluate()
 	if err != nil {
-		t.Errorf("ProcessKeySide failed for input '%s' with error: %s", input, err)
+		t.Errorf("evaluation failed for input %s with error: %s", input, err)
 	}
 
 	expected := map[string]any{"a": "Hello", "X": "Hello"}
@@ -70,7 +70,7 @@ func TestProcessValueSide(t *testing.T) {
 	}
 }
 
-func TestGivenEvalInArray_WhenProcessValueSide_ThenProcessed(t *testing.T) {
+func TestGivenEvalInArray_WhenEvaluate_ThenProcessed(t *testing.T) {
 	input := map[string]any{
 		"arr": []any{
 			map[string]any{
@@ -83,9 +83,9 @@ func TestGivenEvalInArray_WhenProcessValueSide_ThenProcessed(t *testing.T) {
 				},
 			}}}
 
-	result, err := ProcessValueSide(input, 7, EmptyInvocationSpec(), "", nil)
+	result, err := NewEvaluator(input, EmptyInvocationSpec(), "", nil).Evaluate()
 	if err != nil {
-		t.Errorf("ProcessKeySide failed for input '%s' with error: %s", input, err)
+		t.Errorf("evaluation failed for input %s with error: %s", input, err)
 	}
 
 	expected := map[string]any{
@@ -104,13 +104,13 @@ func TestGivenEvalInArray_WhenProcessValueSide_ThenProcessed(t *testing.T) {
 	}
 }
 
-func TestProcessValueSide_2(t *testing.T) {
+func TestEvaluator_CurAsString(t *testing.T) {
 	input := map[string]any{"a": "Hello", "X": "eval:string:$cur|tostring"}
 	//expected := "processedKey" // Replace this with the expected outcome of the input
 
-	result, err := ProcessValueSide(input, 7, EmptyInvocationSpec(), "", nil)
+	result, err := NewEvaluator(input, EmptyInvocationSpec(), "", nil).Evaluate()
 	if err != nil {
-		t.Errorf("ProcessKeySide failed for input '%s' with error: %s", input, err)
+		t.Errorf("evaluation failed for input %s with error: %s", input, err)
 	}
 
 	expected := map[string]any{"a": "Hello", "X": `["X"]`}
