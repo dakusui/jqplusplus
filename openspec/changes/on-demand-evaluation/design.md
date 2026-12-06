@@ -41,12 +41,12 @@ valueAt(p):
     if p in values:   return deepCopy(values[p])
     if p in pending:  error circular(pending from p .. end, p)
     push p
-    v := raw value at p                         // from source, or from the result that created p
-    for n := 0; v is a string with "eval:" or "raw:"; n++:
-        if n == limit: error not-terminating(p)
-        v = runExpression(v, at p, input = source)   // ref/refexpr/reftag call valueAt
-    if v is object or array:
-        for each member m:  v[m] = valueAt(p + [m])  // members get their own positions
+    v := value at p in source
+    switch:
+      v is a string with "raw:":   v = v without the prefix          // final
+      v is a string with "eval:":  v = runExpression(v, at p, input = source)
+                                   // ref/refexpr/reftag call valueAt; the result is final
+      v is an object or array:     for each member m: v[m] = valueAt(p + [m])
     values[p] = v
     pop p
     return deepCopy(v)
@@ -58,9 +58,11 @@ result := valueAt([])   // the whole document
 
 **Alternative: reject position-dependent targets reached by a reference.** Considered as a conservative step that defers the choice. Rejected because on-demand evaluation removes the ambiguity rather than forbidding it.
 
-### 2. Positions created by expression results
+### 2. Expression results are final
 
-When an expression at `p` produces an object or array, its members did not exist in `source`. `valueAt` evaluates them as positions below `p`, reading their raw values from the produced result rather than from `source`. The `values` cache is keyed by path, so a produced member is cached like any other position.
+Positions come only from the source document. A result is never scanned for `eval:` or `raw:` strings, at any depth, so a value obtained by a reference stays data even when it is an escaped expression (`raw:eval:...` in the target). Any rule that re-evaluated results would break `ref(["a"]) == .a` for such targets, because a result does not record whether a string in it came from data or was built as code.
+
+**Alternative: re-evaluate string results but not members of object results, or the reverse.** Rejected: an object result can contain escaped data just as a string result can, so either variant breaks the same equality one level down.
 
 ### 3. The expression input is the unchanged source
 
@@ -74,13 +76,10 @@ Every expression receives `source` as `.`, the document after key-side evaluatio
 
 `ref`, `refexpr`, and `reftag` all end in `valueAt(target)`. `reftag` keeps its upward search to choose the target. `resolveReferencedValue` and the `resolveComposite` flag become unnecessary, and the `visited` map is replaced by the evaluator's `pending` chain.
 
-### 6. Re-evaluation limit
-
-A string result starting with `eval:` or `raw:` is evaluated again at the same position. The loop is bounded (initially 7, matching today's pass limit) and exceeding it is an error naming the position, replacing today's "entries left unevaluated" diagnostic. A circular reference is not counted against the limit; it is detected through `pending`.
-
 ## Risks / Trade-offs
 
 - **Template use of `ref` changes meaning.** An object reached through `ref` keeps its members' values from the target position. → Mark it **BREAKING** in the changelog, show the `$extends` equivalent, and characterize existing autotest cases before the change so every difference is deliberate.
+- **Generated expressions stop being evaluated.** An expression that returns `eval:` text, or `readfile` of a file containing expressions, now yields that text. → No autotest case relies on it; mark it **BREAKING** in the changelog.
 - **Deep recursion.** A long reference chain recurses through `valueAt`. → The existing 26-level chain case (`templating/nested-templating/many`) stays in the suite; Go's growable stacks make depth a minor concern.
 - **Cost of copying.** Deep copies on every read add allocation. → Configuration documents are small; correctness wins. Revisit only if the benchmark cases regress noticeably.
 - **jq module functions calling `ref`.** They reach the evaluator through the function closures created per expression. → Unit tests cover a module function that references a position-dependent target.

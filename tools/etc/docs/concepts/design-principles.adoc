@@ -71,6 +71,8 @@ A _reference_ (`ref`, `refexpr`, or `reftag`) denotes the value at another posit
   "z": "eval:array:ref([\"y\"])" }         "z": ["y"]
 ----
 
+The result of an expression is final and is never evaluated again, so data obtained by a reference stays data: an escaped value such as `raw:eval:not` is the string `eval:not` both where it is written and wherever it is referred to, as Principle 1 requires.
+
 Reusing a structure so that its expressions are evaluated somewhere else is a different act from referring to a value.
 In JSON{plus}{plus} it is expressed with structural composition: the expressions of an object brought in by `$extends` or `$includes` are evaluated at the positions where they land.
 

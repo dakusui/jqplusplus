@@ -187,19 +187,21 @@ value of position P
   |
   +-- already known?  ---------------------------------> return a copy of it
   +-- being evaluated? --------------------------------> error: circular reference (chain of positions)
-  +-- otherwise: run the expression at P
-        |   ref(Q) / refexpr / reftag ----------------> value of position Q   (recursively, same procedure)
-        +-- result is another eval: or raw: string ---> run it again at P
-        +-- result is an object or array -------------> each member is a position below P; its
-        |                                                eval: strings are evaluated where they landed
-        +-- remember the result for P
+  +-- otherwise, by what P holds in the source:
+        raw: string    -> the rest of the string, final
+        eval: string   -> run the expression at P; its result is final
+                          (ref(Q) / refexpr / reftag inside it -> value of position Q, same procedure)
+        object, array  -> each member is a position below P, evaluated by this same procedure
+        anything else  -> itself
+      remember the result for P
 ----
 
 A reference therefore returns the value its target has in the output, computed at the target's own position, and is the same whenever and from wherever it is made.
 The order of fields in the document and the order in which positions happen to be evaluated cannot change any result; this is the link:design-principles.html[order-independent evaluation principle].
 
-An `eval:` result may itself be a string starting with `eval:` or `raw:`; it is evaluated again at the same position until it is not.
-A chain of such re-evaluations that does not end within a fixed number of steps is reported as an error naming the position.
+The result of an expression is final: it is not scanned for `eval:` or `raw:` strings at any depth, so an expression that returns `eval:` text, or an object built in jq or read with `readfile` that contains such text, yields that text.
+The remainder of a `raw:` value is final in the same way.
+This keeps data obtained by a reference as data: if `.a` is the escaped value `raw:eval:not`, both `.a` and `ref(["a"])` are the string `eval:not`.
 
 Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions involved.
 

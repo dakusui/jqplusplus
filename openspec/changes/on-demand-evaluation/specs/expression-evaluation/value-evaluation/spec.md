@@ -9,11 +9,6 @@ A **position** is the path at which a value appears in the composed document. Th
 - **WHEN** it is evaluated
 - **THEN** the result is `{"a": {"b": ["a", "b"]}}`
 
-#### Scenario: Members of an object produced by an expression are evaluated where they land
-- **GIVEN** a document `{"t": "eval:object:{\"p\": \"eval:array:$cur\"}"}`
-- **WHEN** it is evaluated
-- **THEN** the result is `{"t": {"p": ["t", "p"]}}`
-
 ### Requirement: A reference returns the target's value
 
 A **reference** is a use of `ref`, `refexpr`, or `reftag` to obtain the value at another position. The system SHALL make a reference return the value that its target position has in the output, evaluated at the target's own position, regardless of whether the target has been evaluated when the reference is made.
@@ -35,12 +30,7 @@ A **reference** is a use of `ref`, `refexpr`, or `reftag` to obtain the value at
 
 ### Requirement: Results do not depend on evaluation order
 
-The system SHALL produce results that depend only on the document: neither the order of fields nor whether a reference is made directly or by an expression that an earlier expression produced SHALL change any value.
-
-#### Scenario: A reference produced by another expression sees the same value
-- **GIVEN** a document `{"y": "eval:array:$cur", "z": "eval:string:\"eval:array:ref([\\\"y\\\"])\""}`
-- **WHEN** it is evaluated
-- **THEN** the result is `{"y": ["y"], "z": ["y"]}`
+The system SHALL produce results that depend only on the document: neither the order of fields nor the order in which positions happen to be evaluated SHALL change any value.
 
 #### Scenario: Field order does not matter
 - **GIVEN** two documents with the same fields `{"a": "A", "b": "eval:ref([\"c\"])", "c": "eval:ref([\"a\"])"}` written in different orders
@@ -65,19 +55,33 @@ The system SHALL give every value-side expression, as its input (`.`), the docum
 - **WHEN** it is evaluated
 - **THEN** `.b` is `15`, the length of the unevaluated string `eval:string:"A"`, and `.c` is `"A"`
 
-### Requirement: Expression results that are expressions are evaluated again
+### Requirement: Expression results are final
 
-When an `eval:` expression produces a string that starts with `eval:` or `raw:`, the system SHALL evaluate that string again at the same position, repeating until the result is not such a string, and SHALL report an error naming the position when the repetition exceeds a fixed limit.
+The system SHALL use the result of an `eval:` expression as it is, at every depth, and SHALL NOT evaluate a string in it again, even when the string starts with `eval:` or `raw:`, so that data obtained by a reference stays data.
 
-#### Scenario: A produced expression is evaluated at the same position
+#### Scenario: A string result that looks like an expression is kept
 - **GIVEN** a document `{"a": "eval:string:\"eval:array:$cur\""}`
 - **WHEN** it is evaluated
-- **THEN** the result is `{"a": ["a"]}`
+- **THEN** the result is `{"a": "eval:array:$cur"}`
 
-#### Scenario: Unending re-evaluation is an error
-- **GIVEN** a document `{"a": "eval:string:.a"}`, whose expression reads its own unevaluated form and so produces itself every time
+#### Scenario: Members of an object result are kept
+- **GIVEN** a document `{"t": "eval:object:{\"p\": \"eval:array:$cur\"}"}`
 - **WHEN** it is evaluated
-- **THEN** evaluation fails with a diagnostic naming `.a`
+- **THEN** the result is `{"t": {"p": "eval:array:$cur"}}`
+
+#### Scenario: A reference to an escaped value returns it unchanged
+- **GIVEN** a document `{"a": "raw:eval:not", "b": "eval:string:ref([\"a\"])"}`
+- **WHEN** it is evaluated
+- **THEN** the result is `{"a": "eval:not", "b": "eval:not"}`
+
+### Requirement: Escaped values are final
+
+The system SHALL use the remainder of a `raw:` value, after the prefix is removed, as that position's final value, and SHALL NOT evaluate it, even when it starts with `eval:` or `raw:`.
+
+#### Scenario: An escaped expression is output literally
+- **GIVEN** a document `{"a": "raw:eval:not", "b": "raw:raw:x"}`
+- **WHEN** it is evaluated
+- **THEN** the result is `{"a": "eval:not", "b": "raw:x"}`
 
 ### Requirement: Circular references are reported with their chain
 
