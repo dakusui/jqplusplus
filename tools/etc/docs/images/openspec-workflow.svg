@@ -165,8 +165,8 @@
   <text x="1086" y="427" class="cs">label it plan-approved when agreed</text>
   <text x="1086" y="441" class="cs">never merged on its own</text>
 
-  <rect x="1070" y="636" width="252" height="164" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
-  <rect x="1070" y="636" width="4" height="164" fill="var(--text-accent)"/>
+  <rect x="1070" y="636" width="252" height="180" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
+  <rect x="1070" y="636" width="4" height="180" fill="var(--text-accent)"/>
   <text x="1086" y="659" class="ch">implement</text>
   <text x="1086" y="682" class="cm">/jqpp-implement</text>
   <text x="1086" y="700" class="cs">apply: one phase, tick its boxes</text>
@@ -175,13 +175,14 @@
   <text x="1086" y="750" class="cs">archive: after the last phase,</text>
   <text x="1086" y="764" class="cs">delta merged into openspec/specs/</text>
   <text x="1086" y="782" class="cb">archive PR — top of the stack</text>
+  <text x="1086" y="798" class="cs">once CI passes, mark the stack ready</text>
 
-  <rect x="1070" y="820" width="252" height="110" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
-  <rect x="1070" y="820" width="4" height="110" fill="var(--text-accent)"/>
-  <text x="1086" y="843" class="ch">land</text>
-  <text x="1086" y="866" class="cm">/jqpp-land</text>
-  <text x="1086" y="880" class="cs">merge the ready stack into main at once</text>
-  <text x="1086" y="898" class="cs">close the issue with a pointer</text>
+  <rect x="1070" y="832" width="252" height="92" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
+  <rect x="1070" y="832" width="4" height="92" fill="var(--text-accent)"/>
+  <text x="1086" y="855" class="ch">land</text>
+  <text x="1086" y="878" class="cm">/jqpp-land</text>
+  <text x="1086" y="892" class="cs">merge the ready stack into main at once</text>
+  <text x="1086" y="910" class="cs">close the issue with a pointer</text>
 
   <ellipse cx="62" cy="930" rx="32" ry="13" class="act"/>
   <text x="62" y="934" class="lgc">activity</text>

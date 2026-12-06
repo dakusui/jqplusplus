@@ -30,7 +30,7 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Add the `plan-approved` label to the plan pull request.
 
 | Implement the next phase
-| `/jqpp-implement` -- adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request.
+| `/jqpp-implement` -- adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request and, once CI passes, marks the stack ready.
 
 | Revise an approved plan
 | `/jqpp-revise` -- amends the plan pull request and rebases the phases above it.
@@ -308,7 +308,7 @@ They wrap the OpenSpec skills and `gh stack`, so a contributor names an activity
 | `/jqpp-implement`
 | Refuses unless the plan pull request carries `plan-approved`.
 Adds the next phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
-When that phase ticks the last box of `tasks.md`, it also archives the change on a top branch with OpenSpec's archive workflow and opens the archive pull request.
+When that phase ticks the last box of `tasks.md`, it also runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, and, once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
 
 | `/jqpp-revise`
 | Removes `plan-approved`, marks the stack as drafts again if it was marked ready, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
