@@ -192,11 +192,8 @@ func TestEvaluator_CircularReferenceNamesTheChain(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	// Members are visited in no particular order, so the cycle may be entered
-	// at either position.
-	msg := err.Error()
-	if !strings.Contains(msg, "circular reference detected: .a -> .b -> .a") &&
-		!strings.Contains(msg, "circular reference detected: .b -> .a -> .b") {
+	// Members are visited in key order, so the cycle is always entered at .a.
+	if !strings.Contains(err.Error(), "circular reference detected: .a -> .b -> .a") {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
