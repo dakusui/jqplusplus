@@ -111,6 +111,21 @@ The system SHALL continue to interpret `$local` as local-node definitions for `$
 - **WHEN** a document declares a `$local` template containing destination-relative expressions and also declares `$aux`
 - **THEN** the local template is evaluated only after use at its destination while expressions there can observe the composed auxiliary namespace
 
+### Requirement: Auxiliary definitions in local nodes
+A local node MAY declare a root `$aux` object. Its auxiliary definitions SHALL join the one composed auxiliary namespace when, and only when, the local node is used through `$extends` or `$includes`, and SHALL NOT be scoped to the position where the node is used.
+
+#### Scenario: Local node contributes to the composed namespace
+- **WHEN** a local node declares `$aux.port` and is used through `$extends` inside a nested object
+- **THEN** expressions anywhere in the document observe `$aux.port`, not only those inside that nested object
+
+#### Scenario: Unused local node contributes nothing
+- **WHEN** a local node declares `$aux` but no `$extends` or `$includes` uses it
+- **THEN** its auxiliary definitions are absent from the composed auxiliary namespace
+
+#### Scenario: Local node used at two positions
+- **WHEN** the same local node, declaring `$aux`, is used at two positions in a document
+- **THEN** the composed auxiliary namespace is the same as if the node had been used once
+
 ### Requirement: Underscore-prefixed field preservation
 The system SHALL treat `_`-prefixed ordinary keys as data and SHALL preserve them at every object depth in both `jq++` JSON output and `yq++` YAML output.
 
