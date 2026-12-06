@@ -465,7 +465,7 @@ Each stage reads from the result of the previous one; no stage revisits earlier 
 </div>
 <div class="imageblock">
 <div class="content">
-<img src="diag-ditaa-md5-5d11b87b4618575248dffe728712b686.png" alt="Diagram" width="1310" height="938">
+<img src="diag-ditaa-md5-94149e21728cef17a84f8af3d911b223.png" alt="Diagram" width="1290" height="938">
 </div>
 </div>
 <div class="paragraph">
@@ -612,7 +612,7 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 <div class="sect3">
 <h4 id="_stage_6_value_side_evaluation">Stage 6 — Value-side evaluation</h4>
 <div class="paragraph">
-<p>All string values in the object that start with <code>eval:</code> or <code>raw:</code> are evaluated.</p>
+<p>All string values in the object that start with <code>eval:</code> or <code>raw:</code> are evaluated, each at its own <em>position</em>, the path at which it appears in the composed document.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -620,17 +620,42 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 <p>A <code>raw:</code> value has its prefix stripped; the remaining string is the final value.</p>
 </li>
 <li>
-<p>An <code>eval:</code> value is compiled and executed as a jq expression against the current full object as input.
-The expression has access to the builtin variables <code>$cur</code> and <code>$curexpr</code>, and to the JSON&#43;&#43; builtin functions (<code>ref</code>, <code>refexpr</code>, <code>reftag</code>, <code>parent</code>, <code>parentof</code>, <code>topatharray</code>, <code>topathexpr</code>, <code>readfile</code>).</p>
+<p>An <code>eval:</code> value is compiled and executed as a jq expression.
+Its input (<code>.</code>) is the document as structural composition and key-side evaluation left it, before any value-side evaluation; reading <code>.x</code> therefore yields <code>.x</code> as written, which may be an unevaluated <code>eval:</code> string.
+To obtain the value <code>.x</code> has in the output, use a reference such as <code>ref(["x"])</code>.
+The expression has access to the builtin variables <code>$cur</code> and <code>$curexpr</code>, which hold its position, and to the JSON&#43;&#43; builtin functions (<code>ref</code>, <code>refexpr</code>, <code>reftag</code>, <code>parent</code>, <code>parentof</code>, <code>topatharray</code>, <code>topathexpr</code>, <code>readfile</code>).</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p>An <code>eval:</code> result may itself be a string starting with <code>eval:</code> (for example, when a value is resolved via <code>ref</code> and the referenced value is also an expression).
-The stage therefore loops, decrementing its own time-to-live counter (starting at 7) on each pass, re-evaluating until no <code>eval:</code> strings remain.</p>
+<p>Values are evaluated <em>on demand</em>: a position is evaluated the first time its value is needed, either because the output needs it or because a reference asks for it, and the result is remembered for the rest of the invocation.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>value of position P
+  |
+  +-- already known?  ---------------------------------&gt; return it
+  +-- being evaluated? --------------------------------&gt; error: circular reference (chain of positions)
+  +-- otherwise, by what P holds in the source:
+        raw: string    -&gt; the rest of the string, final
+        eval: string   -&gt; run the expression at P; its result is final
+                          (ref(Q) / refexpr / reftag inside it -&gt; value of position Q, same procedure)
+        object, array  -&gt; each member is a position below P, evaluated by this same procedure
+        anything else  -&gt; itself
+      remember the result for P</code></pre>
+</div>
 </div>
 <div class="paragraph">
-<p>Circular references within expressions—where evaluating value A leads back to value A—are detected via a visited-path map that is threaded through the evaluation call chain, and reported as errors immediately.</p>
+<p>A reference therefore returns the value its target has in the output, computed at the target&#8217;s own position, and is the same whenever and from wherever it is made.
+The order of fields in the document and the order in which positions happen to be evaluated cannot change any result; this is the <a href="design-principles.html">order-independent evaluation principle</a>.</p>
+</div>
+<div class="paragraph">
+<p>The result of an expression is final: it is not scanned for <code>eval:</code> or <code>raw:</code> strings at any depth, so an expression that returns <code>eval:</code> text, or an object built in jq or read with <code>readfile</code> that contains such text, yields that text.
+The remainder of a <code>raw:</code> value is final in the same way.
+This keeps data obtained by a reference as data: if <code>.a</code> is the escaped value <code>raw:eval:not</code>, both <code>.a</code> and <code>ref(["a"])</code> are the string <code>eval:not</code>.</p>
+</div>
+<div class="paragraph">
+<p>Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions involved.</p>
 </div>
 </div>
 <div class="sect3">
@@ -692,7 +717,7 @@ This follows the <a href="design-principles.html">same-kind merge principle</a>:
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 18:54:24 UTC
+Last updated 2026-12-06 10:54:11 UTC
 </div>
 </div>
 </body>

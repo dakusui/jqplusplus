@@ -445,6 +445,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_principle_2_json_data_model_compatibility">Principle 2 — JSON Data-Model Compatibility</a></li>
 <li><a href="#_principle_3_declarative_structural_reuse">Principle 3 — Declarative Structural Reuse</a></li>
 <li><a href="#_principle_4_same_kind_merge">Principle 4 — Same-Kind Merge</a></li>
+<li><a href="#_principle_5_order_independent_evaluation">Principle 5 — Order-Independent Evaluation</a></li>
 </ul>
 </li>
 </ul>
@@ -455,7 +456,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h2 id="_design_principles">Design Principles</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>JSON&#43;&#43; was designed around four principles.</p>
+<p>JSON&#43;&#43; was designed around five principles.</p>
 </div>
 <div class="sect2">
 <h3 id="_principle_1_completeness_and_compatibility">Principle 1 — Completeness and Compatibility</h3>
@@ -469,6 +470,13 @@ This property ensures that JSON&#43;&#43; can generate any configuration expecte
 </div>
 <div class="paragraph">
 <p>In practice, this means that adopting JSON&#43;&#43; never forces downstream tools to change their expectations about the resulting configuration structure.<sup class="footnote">[<a id="_footnoteref_1" class="footnote" href="#_footnotedef_1" title="View footnote.">1</a>]</sup></p>
+</div>
+<div class="paragraph">
+<p><strong>Reserved keywords are consumed before expression evaluation:</strong>
+<code>raw:</code> can guarantee that any key or string value reaches the output because of when each piece of syntax is handled.
+jq&#43;&#43; recognizes reserved keywords such as <code>$extends</code>, <code>$includes</code>, and <code>$local</code>, and markers such as <code>$super</code>, during structural composition, and consumes them before expression evaluation begins.
+Escaping happens only during expression evaluation, so a key written <code>raw:$local</code> is still inert text while reserved keywords are recognized, and becomes the literal key <code>$local</code> only afterwards.
+A construct that removed a reserved keyword after expression evaluation began could not tell it from a literal produced by <code>raw:</code>, and would break this principle.</p>
 </div>
 <div class="paragraph">
 <p><strong>All JSON&#43;&#43; documents are valid JSON:</strong>
@@ -531,6 +539,36 @@ Merging is only meaningful within a kind, so requesting it across kinds is a con
 Future constructs that extend merging to arrays and atoms are bound by this principle: they merge within a kind and report an error across kinds.</p>
 </div>
 </div>
+<div class="sect2">
+<h3 id="_principle_5_order_independent_evaluation">Principle 5 — Order-Independent Evaluation</h3>
+<div class="paragraph">
+<p><strong>An expression&#8217;s result depends only on the document, never on evaluation order:</strong>
+Every value in the composed document has a <em>position</em>, the path at which it appears.
+An <code>eval:</code> expression is evaluated at its own position: <code>$cur</code>, <code>$curexpr</code>, <code>parent</code>, <code>parentof</code>, and relative references all refer to that position.</p>
+</div>
+<div class="paragraph">
+<p>A <em>reference</em> (<code>ref</code>, <code>refexpr</code>, or <code>reftag</code>) denotes the value at another position, as that position has it in the output.
+<code>ref(["y"])</code> is therefore always equal to <code>.y</code> in the result, whether or not <code>.y</code> has been evaluated when the reference is made, and whatever the order of fields in the document.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>{ "x": "eval:array:ref([\"y\"])",          "x": ["y"],
+  "y": "eval:array:$cur",              -&gt;  "y": ["y"],
+  "z": "eval:array:ref([\"y\"])" }         "z": ["y"]</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The result of an expression is final and is never evaluated again, so data obtained by a reference stays data: an escaped value such as <code>raw:eval:not</code> is the string <code>eval:not</code> both where it is written and wherever it is referred to, as Principle 1 requires.</p>
+</div>
+<div class="paragraph">
+<p>Reusing a structure so that its expressions are evaluated somewhere else is a different act from referring to a value.
+In JSON&#43;&#43; it is expressed with structural composition: the expressions of an object brought in by <code>$extends</code> or <code>$includes</code> are evaluated at the positions where they land.</p>
+</div>
+<div class="paragraph">
+<p>This principle rules out evaluation strategies whose results depend on when an expression happens to run.
+jq&#43;&#43; meets it by evaluating each position on demand, the first time its value is needed, and remembering the result.</p>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -542,7 +580,7 @@ Future constructs that extend merging to arrays and atoms are bound by this prin
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 18:54:24 UTC
+Last updated 2026-12-06 10:54:11 UTC
 </div>
 </div>
 </body>

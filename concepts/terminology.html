@@ -628,6 +628,22 @@ The expression is evaluated against the current JSON root after all structural c
 <p>Expression evaluation applies to both values and keys.
 When a key expression evaluates to an array of strings, one key–value pair is emitted per element.</p>
 </div>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><strong>Position</strong></dt>
+<dd>
+<p>A position is the path at which a value appears in the composed document; an expression is evaluated at its own position, which <code>$cur</code> holds.</p>
+</dd>
+<dt class="hdlist1"><strong>Reference</strong></dt>
+<dd>
+<p>A reference is the use of <code>ref</code>, <code>refexpr</code>, or <code>reftag</code> to obtain the value at another position, as that position has it in the output.</p>
+</dd>
+<dt class="hdlist1"><strong>On-demand evaluation</strong></dt>
+<dd>
+<p>On-demand evaluation is the strategy of evaluating a position the first time its value is needed and remembering the result, so that no result depends on evaluation order.</p>
+</dd>
+</dl>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_escaping_meta_keywords_raw">Escaping Meta Keywords (<code>raw:</code>)</h3>
@@ -650,7 +666,7 @@ In practice, jq&#43;&#43; keeps inheritance-time control keywords in the <code>$
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 18:54:24 UTC
+Last updated 2026-12-06 10:54:11 UTC
 </div>
 </div>
 </body>

@@ -78,7 +78,7 @@
   <text x="101" y="353" class="s">the pain</text>
   <path d="M236,320 L178,320" class="rd"/>
   <path d="M236,92 L178,92" class="rd"/>
-  <path d="M580,864 L580,896 L190,896 L190,344 L178,344" class="wr"/>
+  <path d="M580,864 L580,896 L101,896 L101,366" class="wr"/>
 
   <g transform="translate(180,0)">
     <rect x="60" y="104" width="760" height="516" rx="16" class="grp"/>
@@ -133,7 +133,7 @@
     <text x="320" y="596" class="s">- [ ] checkboxes</text>
 
     <ellipse cx="320" cy="704" rx="88" ry="26" class="act"/>
-    <text x="320" y="709" class="t">implement</text>
+    <text x="320" y="709" class="t">apply</text>
     <path d="M296,678 L296,610" class="rd"/>
     <path d="M348,678 L348,610" class="wr"/>
     <rect x="250" y="632" width="140" height="26" rx="13" class="gate"/>
@@ -165,24 +165,24 @@
   <text x="1086" y="427" class="cs">label it plan-approved when agreed</text>
   <text x="1086" y="441" class="cs">never merged on its own</text>
 
-  <rect x="1070" y="636" width="252" height="112" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
-  <rect x="1070" y="636" width="4" height="112" fill="var(--text-accent)"/>
+  <rect x="1070" y="636" width="252" height="180" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
+  <rect x="1070" y="636" width="4" height="180" fill="var(--text-accent)"/>
   <text x="1086" y="659" class="ch">implement</text>
   <text x="1086" y="682" class="cm">/jqpp-implement</text>
-  <text x="1086" y="696" class="cs">one phase, tick its boxes</text>
-  <text x="1086" y="718" class="cb">phase PRs — stacked on the plan</text>
-  <text x="1086" y="733" class="cs">only after plan-approved</text>
+  <text x="1086" y="700" class="cs">apply: one phase, tick its boxes</text>
+  <text x="1086" y="716" class="cb">phase PRs — stacked on the plan</text>
+  <text x="1086" y="730" class="cs">only after plan-approved</text>
+  <text x="1086" y="750" class="cs">archive: after the last phase,</text>
+  <text x="1086" y="764" class="cs">delta merged into openspec/specs/</text>
+  <text x="1086" y="782" class="cb">archive PR — top of the stack</text>
+  <text x="1086" y="798" class="cs">once CI passes, mark the stack ready</text>
 
-  <rect x="1070" y="780" width="252" height="160" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
-  <rect x="1070" y="780" width="4" height="160" fill="var(--text-accent)"/>
-  <text x="1086" y="803" class="ch">archive, then land</text>
-  <text x="1086" y="826" class="cm">/jqpp-archive</text>
-  <text x="1086" y="840" class="cs">delta merged into openspec/specs/</text>
-  <text x="1086" y="858" class="cb">archive PR — top of the stack</text>
-  <text x="1086" y="882" class="cm">/jqpp-land</text>
-  <text x="1086" y="896" class="cs">ready the drafts, merge the whole stack</text>
-  <text x="1086" y="910" class="cs">into main at once</text>
-  <text x="1086" y="928" class="cs">close the issue with a pointer</text>
+  <rect x="1070" y="832" width="252" height="92" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
+  <rect x="1070" y="832" width="4" height="92" fill="var(--text-accent)"/>
+  <text x="1086" y="855" class="ch">land</text>
+  <text x="1086" y="878" class="cm">/jqpp-land</text>
+  <text x="1086" y="892" class="cs">merge the ready stack into main at once</text>
+  <text x="1086" y="910" class="cs">close the issue with a pointer</text>
 
   <ellipse cx="62" cy="930" rx="32" ry="13" class="act"/>
   <text x="62" y="934" class="lgc">activity</text>

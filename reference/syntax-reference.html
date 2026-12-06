@@ -540,7 +540,7 @@ Local nodes are visible within the composed subtree of the defining file.</p></t
 The result replaces the original string.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Value-side evaluation happens after structural composition and after key-side evaluation.
 Without a type annotation, the result must be a string.
-If the result is another <code>eval:</code> string, jq&#43;&#43; re-evaluates it up to a fixed iteration limit.</p></td>
+The result is final: a string in it that starts with <code>eval:</code> or <code>raw:</code> is not evaluated again.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>"eval:&lt;jq-expr&gt;"</code> as a key</p></td>
@@ -911,7 +911,8 @@ If the result does not match the declared type, evaluation fails with an error.<
 </div>
 </div>
 <div class="paragraph">
-<p>If an <code>eval:</code> result is itself a string starting with <code>eval:</code>, it is re-evaluated (up to a fixed iteration limit).
+<p>The result of an <code>eval:</code> expression is final at every depth: a string in it that starts with <code>eval:</code> or <code>raw:</code> is not evaluated again.
+To reuse a structure so that its expressions are evaluated where it lands, use <code>$extends</code> or <code>$includes</code>.
 Circular references are detected and reported as errors.</p>
 </div>
 </div>
@@ -1352,7 +1353,7 @@ The <code>` suffix variants (`.json</code>, <code>.yaml++</code>, etc.) are trea
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 18:54:24 UTC
+Last updated 2026-12-06 10:54:11 UTC
 </div>
 </div>
 </body>

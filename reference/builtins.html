@@ -646,7 +646,12 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>ref(path_array)</code></p>
 </div>
 <div class="paragraph">
-<p>Returns the value in the current JSON root at the given path array. If that value is a string, it is evaluated as an expression (e.g. another reference or expression). Path array is built from strings (object keys) and integers (array indices). Circular references are detected and reported as errors.</p>
+<p>Returns the value that the position at the given path array has in the output.
+If that position holds an <code>eval:</code> expression, the expression is evaluated at that position, not at the position of the caller, so <code>ref(["y"])</code> always equals <code>.y</code> in the result.
+The returned value is final: strings in it that start with <code>eval:</code> or <code>raw:</code> are not evaluated again.
+It is a copy, so changing it in the calling expression does not affect the target.
+Path array is built from strings (object keys) and integers (array indices).
+Circular references are detected and reported as errors.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/ref/input.json</code></p>
@@ -681,7 +686,8 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>refexpr(path_expression_string)</code></p>
 </div>
 <div class="paragraph">
-<p>Like <code>ref</code>, but takes a path expression string (e.g. <code>".foo.bar"</code>) instead of a path array. Resolves the path from the root and returns the value; if it is a string, that string is evaluated as an expression.</p>
+<p>Like <code>ref</code>, but takes a path expression string (e.g. <code>".foo.bar"</code>) instead of a path array.
+It returns the same final value as <code>ref</code> for the same position.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/refexpr/input.json</code></p>
@@ -714,7 +720,8 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>reftag(tag_name)</code></p>
 </div>
 <div class="paragraph">
-<p>Searches upward from the current path for an object that has a key equal to <code>tag_name</code>, then returns the value at that key. If that value is a string, it is evaluated as an expression. Used to implement “tagged” reference points in the tree.</p>
+<p>Searches upward from the current path for the nearest enclosing object that has a key equal to <code>tag_name</code>, then returns the value at that key, like <code>ref</code>: evaluated at the tag&#8217;s own position, final, and copied.
+Used to implement “tagged” reference points in the tree.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/reftag/input.json</code></p>
@@ -743,6 +750,53 @@ Useful for debugging or when you need the path in string form.</p>
 </div>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_reusing_a_structure">Reusing a structure</h4>
+<div class="paragraph">
+<p>A reference returns a value; it does not reuse the expressions of its target.
+An object obtained with <code>ref</code> keeps the values its members have at the target, so a member that depends on its position, such as one that uses <code>$cur</code>, has the target&#8217;s value:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+  "template": { "path": "eval:string:\"/\" + $cur[-2]" },
+  "users": "eval:object:ref([\"template\"])"
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Both <code>.template.path</code> and <code>.users.path</code> are <code>"/template"</code>.</p>
+</div>
+<div class="paragraph">
+<p>To reuse a structure so that its expressions are evaluated where it lands, use <code>$extends</code> or <code>$includes</code>, for example with a local node:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+  "$local": {
+    "Endpoint": { "path": "eval:string:\"/\" + $cur[-2]" }
+  },
+  "users": { "$extends": ["Endpoint"] },
+  "orders": { "$extends": ["Endpoint"] }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Result:</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+  "orders": {
+    "path": "/orders"
+  },
+  "users": {
+    "path": "/users"
+  }
+}</code></pre>
+</div>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -756,6 +810,10 @@ Useful for debugging or when you need the path in string form.</p>
 </div>
 <div class="paragraph">
 <p>Resolves the filename relative to the current file’s directory and search paths, reads the file, and parses its contents as JSON. The result is the parsed JSON value (object, array, string, number, boolean, or null). Often used with <code>eval:string:</code> when the file contains a single string to use as a string value.</p>
+</div>
+<div class="paragraph">
+<p>The parsed content is final: strings in it that start with <code>eval:</code> or <code>raw:</code> are not evaluated.
+To bring in a file whose expressions should be evaluated, use <code>$extends</code> or <code>$includes</code>.</p>
 </div>
 <div class="paragraph">
 <p>The filename extension determines how the file is parsed. Supported extensions are: <code>.json</code>, <code>.json`, `.jq`, `.yaml`, `.yml`, `.yaml</code>, <code>.yml`, `.toml`, `.toml</code>, <code>.json5</code>, <code>.json5`, `.conf`, `.hocon`, `.conf</code>, <code>.hocon++</code>. A filename with no extension is treated as JSON. Any other extension causes an error.</p>
@@ -786,7 +844,7 @@ Useful for debugging or when you need the path in string form.</p>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-05 18:54:24 UTC
+Last updated 2026-12-06 10:54:11 UTC
 </div>
 </div>
 </body>
