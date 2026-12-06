@@ -57,7 +57,7 @@ Local nodes are visible within the composed subtree of the defining file.
 The result replaces the original string.
 |Value-side evaluation happens after structural composition and after key-side evaluation.
 Without a type annotation, the result must be a string.
-If the result is another `eval:` string, jq{plus}{plus} re-evaluates it up to a fixed iteration limit.
+The result is final: a string in it that starts with `eval:` or `raw:` is not evaluated again.
 
 |`"eval:<jq-expr>"` as a key
 |Computed keys
@@ -336,7 +336,8 @@ If the result does not match the declared type, evaluation fails with an error.
 }
 ----
 
-If an `eval:` result is itself a string starting with `eval:`, it is re-evaluated (up to a fixed iteration limit).
+The result of an `eval:` expression is final at every depth: a string in it that starts with `eval:` or `raw:` is not evaluated again.
+To reuse a structure so that its expressions are evaluated where it lands, use `$extends` or `$includes`.
 Circular references are detected and reported as errors.
 
 ==== eval: prefix (keys)
