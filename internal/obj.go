@@ -6,21 +6,6 @@ import (
 	"sort"
 )
 
-type Entry struct {
-	Path  []any
-	Value any
-}
-
-func Entries(obj map[string]any, pred func([]any) bool) []Entry {
-	paths := Paths(obj, pred)
-	return Map(paths, func(path []any) Entry {
-		if val, ok := GetAtPath(obj, path); ok {
-			return Entry{Path: path, Value: val}
-		}
-		return Entry{}
-	})
-}
-
 // Paths returns all JSON paths in `Obj` that satisfy `pred`.
 func Paths(obj map[string]any, pred func([]any) bool) [][]any {
 	paths := walkAnyPath(nil, obj)
@@ -347,58 +332,6 @@ func RemovePath(root any, path []any) bool {
 			}
 			arr2[s] = nil
 			return true
-		}
-		return false
-	default:
-		return false
-	}
-}
-
-// ContainsCyclicReference returns true if and only if v contains a cyclic
-// reference (a map or slice that is reachable from itself through its own
-// nested values). It is intended as a precheck for DeepCopy: if this returns
-// true, DeepCopy(v) will panic.
-func ContainsCyclicReference(v any) bool {
-	visiting := make(map[uintptr]struct{})
-	return containsCyclicRef(v, visiting)
-}
-
-func containsCyclicRef(v any, visiting map[uintptr]struct{}) bool {
-	switch x := v.(type) {
-	case map[string]any:
-		if x == nil {
-			return false
-		}
-		ptr := reflect.ValueOf(x).Pointer()
-		if ptr != 0 {
-			if _, ok := visiting[ptr]; ok {
-				return true
-			}
-			visiting[ptr] = struct{}{}
-			defer delete(visiting, ptr)
-		}
-		for _, val := range x {
-			if containsCyclicRef(val, visiting) {
-				return true
-			}
-		}
-		return false
-	case []any:
-		if x == nil {
-			return false
-		}
-		ptr := reflect.ValueOf(x).Pointer()
-		if ptr != 0 {
-			if _, ok := visiting[ptr]; ok {
-				return true
-			}
-			visiting[ptr] = struct{}{}
-			defer delete(visiting, ptr)
-		}
-		for _, val := range x {
-			if containsCyclicRef(val, visiting) {
-				return true
-			}
 		}
 		return false
 	default:

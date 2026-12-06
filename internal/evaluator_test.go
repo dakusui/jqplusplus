@@ -201,6 +201,19 @@ func TestEvaluator_CircularReferenceNamesTheChain(t *testing.T) {
 	}
 }
 
+func TestEvaluator_CircularReferenceThroughReftag(t *testing.T) {
+	_, err := NewEvaluator(parseJSONObject(t, `{
+	  "tag": "eval:string:ref([\"a\", \"b\"])",
+	  "a": {"b": "eval:string:reftag(\"tag\")"}
+	}`), EmptyInvocationSpec(), "", nil).Evaluate()
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if !strings.Contains(err.Error(), "circular reference detected: .a.b -> .tag -> .a.b") {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
 func TestEvaluator_MissingReference(t *testing.T) {
 	_, err := NewEvaluator(parseJSONObject(t, `{"a": "eval:ref([\"b\"])"}`), EmptyInvocationSpec(), "", nil).Evaluate()
 	if err == nil {

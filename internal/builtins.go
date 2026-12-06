@@ -95,7 +95,7 @@ func CreateRefFunc(evaluator *Evaluator, currentPath []any, expression string) (
 		if !ok {
 			return fmt.Errorf("expression: %s at %v; ret(%v); %v must be an array", expression, currentPath, args, pathArg)
 		}
-		return resolveRef(evaluator, path, currentPath, expression)
+		return resolveRef(evaluator, path, expression)
 	}
 }
 
@@ -114,7 +114,7 @@ func CreateRefExprFunc(evaluator *Evaluator, currentPath []any, expression strin
 		if err != nil {
 			return err
 		}
-		return resolveRef(evaluator, path, currentPath, expression)
+		return resolveRef(evaluator, path, expression)
 	}
 }
 
@@ -133,7 +133,7 @@ func CreateRefTagFunc(evaluator *Evaluator, currentPath []any, expression string
 		for i := len(currentPath) - 1; i >= 0; i-- {
 			p := appendPath(currentPath[0:i], tag)
 			if evaluator.Has(p) {
-				return resolveRef(evaluator, p, currentPath, expression)
+				return resolveRef(evaluator, p, expression)
 			}
 		}
 		return fmt.Errorf("tag: '%v' cannot be found from path: %v in obect: %v", tag, currentPath, marshal(evaluator.source))
@@ -166,7 +166,7 @@ func CreateReadFileFunc(self any, currentPath []any, expression string, baseDir 
 // resolveRef returns the value of the position path, evaluated at that position.
 // Returns an error if the position does not exist, if it is part of a circular
 // reference, or if its evaluation fails.
-func resolveRef(evaluator *Evaluator, path []any, currentPath []any, expression string) any {
+func resolveRef(evaluator *Evaluator, path []any, expression string) any {
 	if !evaluator.Has(path) {
 		return fmt.Errorf("path: %v in expression: %v not found in object: %s", toPathExpression(path), expression, marshal(evaluator.source))
 	}
