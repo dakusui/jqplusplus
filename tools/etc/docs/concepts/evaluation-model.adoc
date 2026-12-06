@@ -185,7 +185,7 @@ Values are evaluated _on demand_: a position is evaluated the first time its val
 ----
 value of position P
   |
-  +-- already known?  ---------------------------------> return a copy of it
+  +-- already known?  ---------------------------------> return it
   +-- being evaluated? --------------------------------> error: circular reference (chain of positions)
   +-- otherwise, by what P holds in the source:
         raw: string    -> the rest of the string, final

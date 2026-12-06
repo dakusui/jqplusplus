@@ -15,7 +15,7 @@ Today `ProcessValueSide` (`internal/eval.go`) deep-copies the object, collects e
 
 - Evaluate each value-side position at most once, on demand, and reuse the result.
 - Make `ref`, `refexpr`, and `reftag` share one resolution path that returns the target's value.
-- Never let two positions share a mutable value.
+- Never let a value that uses a reference change the referenced position, and never hand out a value that shares structure with the evaluator's memory of finished positions.
 - Report circular references with the chain of positions.
 
 **Non-Goals:**
@@ -38,7 +38,7 @@ type evaluator struct {
 }
 
 valueAt(p):
-    if p in values:   return deepCopy(values[p])
+    if p in values:   return values[p]
     if p in pending:  error circular(pending from p .. end, p)
     push p
     v := value at p in source
@@ -49,9 +49,9 @@ valueAt(p):
       v is an object or array:     for each member m: v[m] = valueAt(p + [m])
     values[p] = v
     pop p
-    return deepCopy(v)
+    return v
 
-result := valueAt([])   // the whole document
+result := deepCopy(valueAt([]))   // the whole document, copied once as it leaves the evaluator
 ```
 
 **Alternative: keep passes but give references the original expression.** This would keep `ref` evaluating at the caller's position, as a macro, and only remove the dependence on pass order. Rejected: it makes `ref(["y"])` differ from `.y`, keeps two ways to reuse a structure (`ref` and `$extends`), and other lazily evaluated configuration languages (Jsonnet, Pkl, Nix) treat a reference as a value.
@@ -68,9 +68,13 @@ Positions come only from the source document. A result is never scanned for `eva
 
 Every expression receives `source` as `.`, the document after key-side evaluation and before value-side evaluation. Feeding a partially evaluated document would make `.` depend on evaluation order, which Principle 5 rules out. Expressions that need evaluated values use references.
 
-### 4. Copy on read
+### 4. Copy once, when the result leaves the evaluator
 
-`valueAt` returns a deep copy, and `resolveRef` no longer returns a map or slice from the document. This removes the aliasing behind case 2 of #128.
+Values are never changed after they are built: `valueAt` assembles each object or array afresh from its members' values, and jq builds new values instead of changing its input. Sharing a finished value between positions, or between a reference and its target, therefore cannot be observed, and `valueAt` returns values without copying them. Today's aliasing (case 2 of #128) came from the pass loop writing results into the document in place, which the evaluator no longer does.
+
+The evaluator copies the whole document once, when it hands the result to its caller, so that code outside the evaluator, such as later processing in `cmd/jqplusplus`, cannot change its memory of finished positions.
+
+**Alternative: copy on every read.** `valueAt` would return a deep copy each time, so that no two positions share structure even inside the evaluator. Rejected: the sharing it prevents cannot be observed, and a long reference chain copies the same value once per step. If a later stage starts changing values in place, it must copy what it changes.
 
 ### 5. One resolution path for all references
 
@@ -81,7 +85,7 @@ Every expression receives `source` as `.`, the document after key-side evaluatio
 - **Template use of `ref` changes meaning.** An object reached through `ref` keeps its members' values from the target position. → Mark it **BREAKING** in the changelog, show the `$extends` equivalent, and characterize existing autotest cases before the change so every difference is deliberate.
 - **Generated expressions stop being evaluated.** An expression that returns `eval:` text, or `readfile` of a file containing expressions, now yields that text. → No autotest case relies on it; mark it **BREAKING** in the changelog.
 - **Deep recursion.** A long reference chain recurses through `valueAt`. → The existing 26-level chain case (`templating/nested-templating/many`) stays in the suite; Go's growable stacks make depth a minor concern.
-- **Cost of copying.** Deep copies on every read add allocation. → Configuration documents are small; correctness wins. Revisit only if the benchmark cases regress noticeably.
+- **Shared values inside the evaluator.** Finished positions can share structure, so code that changes a value in place would change other positions too. → Only the evaluator touches these values, it never changes them, and the result is copied before it leaves; a unit test checks that changing the result does not change the evaluator's memory.
 - **jq module functions calling `ref`.** They reach the evaluator through the function closures created per expression. → Unit tests cover a module function that references a position-dependent target.
 
 ## Migration Plan

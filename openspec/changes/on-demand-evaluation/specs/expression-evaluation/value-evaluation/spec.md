@@ -37,9 +37,9 @@ The system SHALL produce results that depend only on the document: neither the o
 - **WHEN** each is evaluated
 - **THEN** both results are `{"a": "A", "b": "A", "c": "A"}`
 
-### Requirement: Referenced values are independent copies
+### Requirement: Using a referenced value never changes its target
 
-The system SHALL give each position its own value, so that a value obtained by a reference is equal to its target but never shares structure with it or with any other position.
+The system SHALL make a value obtained by a reference equal to its target, and SHALL NOT let an expression that uses such a value change the target or any other position.
 
 #### Scenario: Adding a field to a referenced object does not change its members
 - **GIVEN** a document `{"s": {"name": "eval:string:$cur[-2]"}, "a": "eval:object:ref([\"s\"])", "b": "eval:object:ref([\"s\"]) + {\"n\": 2}"}`
