@@ -1,0 +1,1 @@
+{"s": {"name": "eval:string:$cur[-2]"}, "a": "eval:object:ref([\"s\"])", "b": "eval:object:ref([\"s\"]) + {\"n\": 2}"}

@@ -231,7 +231,7 @@ func processNodeEntryKey(nodeEntryKey internal.NodeEntryKey) (string, error) {
 	}
 	{
 		invocationSpec := internal.NewInvocationSpecBuilder().AddModules(nodeEntryValue.CompilerOptions...).Build()
-		obj, err = internal.ProcessValueSide(obj, 7, *invocationSpec, nodeEntryKey.BaseDir(), internal.SearchPaths())
+		obj, err = internal.NewEvaluator(obj, *invocationSpec, nodeEntryKey.BaseDir(), internal.SearchPaths()).Evaluate()
 		if err != nil {
 			return "", err
 		}
