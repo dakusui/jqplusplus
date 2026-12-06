@@ -179,10 +179,10 @@
   <text x="1086" y="826" class="cm">/jqpp-archive</text>
   <text x="1086" y="840" class="cs">delta merged into openspec/specs/</text>
   <text x="1086" y="858" class="cb">archive PR — top of the stack</text>
-  <text x="1086" y="882" class="cm">/jqpp-land</text>
-  <text x="1086" y="896" class="cs">ready the drafts, merge the whole stack</text>
-  <text x="1086" y="910" class="cs">into main at once</text>
-  <text x="1086" y="928" class="cs">close the issue with a pointer</text>
+  <text x="1086" y="872" class="cs">once CI passes, mark the stack ready</text>
+  <text x="1086" y="892" class="cm">/jqpp-land</text>
+  <text x="1086" y="906" class="cs">merge the ready stack into main at once</text>
+  <text x="1086" y="920" class="cs">close the issue with a pointer</text>
 
   <ellipse cx="62" cy="930" rx="32" ry="13" class="act"/>
   <text x="62" y="934" class="lgc">activity</text>

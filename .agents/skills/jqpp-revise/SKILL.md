@@ -15,7 +15,7 @@ Amend an agreed plan so that the change is visible as a decision.
 
 2. **Find the change and the reason.** The stack's branches are `change/<change-id>/...`. Ask what was wrong with the plan if the user has not said; the reason goes into the plan pull request.
 
-3. **Withdraw the approval.** Find the plan pull request (`gh pr list --head change/<change-id>/plan`) and remove the label: `gh pr edit <number> --remove-label plan-approved`.
+3. **Withdraw the approval.** Find the plan pull request (`gh pr list --head change/<change-id>/plan`) and remove the label: `gh pr edit <number> --remove-label plan-approved`. The stack is no longer ready to land: if it was marked ready, mark every pull request of it as a draft again (`gh pr ready --undo <number>`).
 
 4. **Amend the plan.** `gh stack sync`, then `gh stack bottom` to check out the plan branch. Follow the `openspec-update-change` skill to revise the artifacts, and amend the concepts documentation with them, under the same rules as `/jqpp-propose`. Run `openspec validate --all --strict`.
 

@@ -38,8 +38,11 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Archive a finished change
 | `/jqpp-archive` -- adds the archive pull request on top of the stack.
 
+| Mark a stack ready to land
+| `gh pr ready <number>` for every pull request of the stack, as soon as it is ready to land (see <<Ready to Land>>).
+
 | Land a stack
-| `/jqpp-land` -- marks every pull request of the stack ready and merges the whole stack.
+| `/jqpp-land` -- merges the whole stack once it is marked ready.
 
 | Fix something small
 | `/jqpp-fix` -- one pull request against `main` (see <<When a Change Is Needed>>).
@@ -192,9 +195,26 @@ It changes the recorded truth, so review it on its own before landing.
 `/jqpp-land` merges the whole stack with `gh stack merge`, in one all-or-nothing operation.
 Merging only part of a stack is not allowed; reject a pull request that does.
 
-Every pull request in a stack stays a draft until `/jqpp-land` asks to land the stack.
+==== Ready to Land
+
+Every pull request in a stack is opened as a draft and stays one until the stack is _ready to land_.
 A draft cannot be merged, so no pull request lands on its own by accident, while CI still runs on it and the `plan-approved` label can still be added.
-`/jqpp-land` first checks what the question depends on, such as CI and the `plan-approved` label; only then does it mark the whole stack ready for review, which is the request to land it, and ask.
+
+A stack is *ready to land* when all of the following hold:
+
+* The plan pull request carries `plan-approved`.
+* For a stack with an OpenSpec change, its top pull request is the archive pull request, `change/<change-id>/archive`.
+For a stack without one, the user has said that its last pull request is finished.
+* CI passed on every pull request of the stack (`gh pr checks <number>`).
+
+Whoever first notices that a stack is ready to land marks every pull request of it ready for review with `gh pr ready <number>`, without waiting to be asked.
+Typical moments are CI finishing on the archive pull request, `plan-approved` being added again to a finished stack, and CI passing again after a fix.
+Marking the stack ready is a separate step from landing it: it tells reviewers that the stack is complete, and lets GitHub report whether it is mergeable.
+`/jqpp-land` merges only a stack that is marked ready.
+A pull request that is marked ready could be merged on its own; never do that, but land the whole stack with `/jqpp-land`.
+
+When a stack that was marked ready stops being ready to land, mark every pull request of it as a draft again with `gh pr ready --undo <number>`.
+This happens when `/jqpp-revise` withdraws `plan-approved`, when a phase is reworked, or when CI fails.
 
 A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.
 
@@ -288,14 +308,15 @@ They wrap the OpenSpec skills and `gh stack`, so a contributor names an activity
 Adds the next phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
 
 | `/jqpp-revise`
-| Removes `plan-approved`, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
+| Removes `plan-approved`, marks the stack as drafts again if it was marked ready, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
 
 | `/jqpp-archive`
 | Refuses unless every task is done.
 Archives the change with OpenSpec's archive workflow on a top branch, and opens the archive pull request as a draft.
+Once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
 
 | `/jqpp-land`
-| Checks that CI passed on every pull request of the stack, marks them ready, and, after asking, merges the whole stack with `gh stack merge`.
+| Refuses unless the stack is marked ready (see <<Ready to Land>>) and CI still passes on every pull request of it; after asking, merges the whole stack with `gh stack merge`.
 Then closes the issue with a pointer to the specification.
 
 | `/jqpp-fix`

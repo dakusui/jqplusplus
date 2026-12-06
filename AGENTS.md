@@ -11,3 +11,9 @@
 - Define a term at its first use, or link to its definition in `tools/etc/docs/concepts/terminology.adoc`. This applies to issue comments and design proposals, not only shipped documentation.
 - Use one name per concept. Do not alternate synonyms (for example "token" / "marker" / "positional token") for the same thing.
 - New concepts introduced by a design belong in `terminology.adoc` when the design lands.
+
+## Development Workflow
+
+- `tools/etc/docs/development/workflow.adoc` is the authority on branches, stacks, and pull requests.
+- As soon as you notice that a stack is ready to land, as that page's "Ready to Land" section defines it, mark every pull request of it ready for review with `gh pr ready`, without waiting to be asked. Typical moments: CI finishing on the archive pull request, `plan-approved` added again to a finished stack, CI passing again after a fix. Do not leave it to `/jqpp-land`.
+- When a stack that was marked ready stops being ready to land, mark its pull requests as drafts again with `gh pr ready --undo`.
