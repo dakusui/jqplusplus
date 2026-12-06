@@ -1,6 +1,6 @@
 ---
 name: jqpp-land
-description: Land a jq++ stack that is marked ready - check it is still ready to land, merge the whole stack into main at once, and close the issue. Use when a change's archive pull request is reviewed, when a stack without an OpenSpec change is finished, or when the user says "jqpp land" or wants to merge a stack.
+description: Land a jq++ stack that is marked ready - check it is still ready to land, merge the whole stack into main at once, and close the issue. Use when a change's stack, archive pull request included, is reviewed, when a stack without an OpenSpec change is finished, or when the user says "jqpp land" or wants to merge a stack.
 metadata:
   author: jqplusplus
   version: "1.0"
@@ -20,7 +20,7 @@ Marking the stack ready is not part of landing: it happens as soon as the stack 
 
 4. **Check that it is still ready to land.** The conditions can change after the stack was marked ready, so check them again:
    - The plan pull request carries `plan-approved`.
-   - If the stack has an OpenSpec change (`openspec/changes/<change-id>/` exists on the plan branch), its top pull request is the archive pull request on `change/<change-id>/archive`. If that is missing, suggest `/jqpp-archive` and stop.
+   - If the stack has an OpenSpec change (`openspec/changes/<change-id>/` exists on the plan branch), its top pull request is the archive pull request on `change/<change-id>/archive`. If that is missing, suggest `/jqpp-implement`, which archives the change after its last phase, and stop.
    - CI passed on every pull request of the stack (`gh pr checks <number>`).
 
    If not, say what is missing, mark every pull request of the stack as a draft again (`gh pr ready --undo <number>`), and stop.

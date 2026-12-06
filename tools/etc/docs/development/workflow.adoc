@@ -30,13 +30,13 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Add the `plan-approved` label to the plan pull request.
 
 | Implement the next phase
-| `/jqpp-implement` -- adds a phase pull request on top of the stack.
+| `/jqpp-implement` -- adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request and, once CI passes, marks the stack ready.
 
 | Revise an approved plan
 | `/jqpp-revise` -- amends the plan pull request and rebases the phases above it.
 
-| Archive a finished change
-| `/jqpp-archive` -- adds the archive pull request on top of the stack.
+| Redo the archive after revising the plan
+| `/jqpp-archive` -- archives the change again on its archive branch.
 
 | Mark a stack ready to land
 | `gh pr ready <number>` for every pull request of the stack, as soon as it is ready to land (see <<Ready to Land>>).
@@ -189,8 +189,9 @@ One per phase in `tasks.md`, opened only after the plan carries `plan-approved`.
 Each ticks off its own checkboxes.
 . *Archive pull request.*
 Merges the delta into `openspec/specs/` and moves the change folder to `openspec/changes/archive/`.
-Opened with `/jqpp-archive` when every phase is done and the autotest suite passes.
-It changes the recorded truth, so review it on its own before landing.
+`/jqpp-implement` opens it right after the last phase, as part of implementing the change, because it records a decision already made: the delta was agreed in the plan and made true by the phases.
+Review it with the rest of the stack before landing.
+Read it closely where the delta modifies or removes existing requirements, because the merged text can read differently from the delta on its own.
 . *Land.*
 `/jqpp-land` merges the whole stack with `gh stack merge`, in one all-or-nothing operation.
 Merging only part of a stack is not allowed; reject a pull request that does.
@@ -225,6 +226,7 @@ Rebase the stack on `main` with `gh stack rebase` when `main` moves.
 * If implementation shows the plan was wrong, run `/jqpp-revise`.
 It removes `plan-approved`, amends the plan pull request, and rebases the phases above it; add the label again once the amended plan is agreed.
 That makes the change visible as a decision.
+If the stack already has an archive pull request, run `/jqpp-archive` after the phases are reworked, so that `openspec/specs/` matches the amended delta.
 * Every pull request in a stack is checked by CI against the branch below it.
 Branch protection is evaluated against `main` when the stack merges.
 
@@ -306,14 +308,17 @@ They wrap the OpenSpec skills and `gh stack`, so a contributor names an activity
 | `/jqpp-implement`
 | Refuses unless the plan pull request carries `plan-approved`.
 Adds the next phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
+When that phase ticks the last box of `tasks.md`, it also runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, and, once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
 
 | `/jqpp-revise`
 | Removes `plan-approved`, marks the stack as drafts again if it was marked ready, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
 
 | `/jqpp-archive`
-| Refuses unless every task is done.
-Archives the change with OpenSpec's archive workflow on a top branch, and opens the archive pull request as a draft.
+| The archive step that `/jqpp-implement` runs after the last phase, also available on its own.
+Refuses unless every task is done.
+Archives the change on the archive branch, adding it if it is missing, and opens or updates the archive pull request as a draft.
 Once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
+Run it by hand to archive again after `/jqpp-revise` has changed a delta that was already archived.
 
 | `/jqpp-land`
 | Refuses unless the stack is marked ready (see <<Ready to Land>>) and CI still passes on every pull request of it; after asking, merges the whole stack with `gh stack merge`.
@@ -359,4 +364,4 @@ Anything worth keeping — especially the alternatives that were considered and 
 `sync` writes, and it writes the one file that claims to describe reality.
 It is agent-driven rather than mechanical: it reads the delta and edits `openspec/specs/` directly, so a scenario can be merged into an existing requirement instead of the requirement being copied wholesale.
 That is also why it sits off the path described above.
-The recorded truth is meant to change in the archive pull request, where it is reviewed on its own, so reach for archiving and leave `sync` for the case where a specification must be corrected before the change is finished.
+The recorded truth is meant to change in the archive pull request, where it is reviewed with the stack before landing, so reach for archiving and leave `sync` for the case where a specification must be corrected before the change is finished.
