@@ -191,34 +191,42 @@ func ProcessKeySide(obj_ map[string]any, ttl int, invocationSpec InvocationSpec,
 	if ttl <= 0 {
 		panic(fmt.Sprintf("ttl is 0, %v entries left.(%v)", len(pathsToBeProcessed), pathsToBeProcessed))
 	}
-	keyChanges := Map(pathsToBeProcessed, func(p []any) keyChange {
+	// Expressions read the document with every ContextString replaced by its text.
+	input := plainCopy(ret)
+	var keyChanges []keyChange
+	for _, p := range pathsToBeProcessed {
 		str := p[len(p)-1]
 		if strings.HasPrefix(str.(string), "raw:") {
-			return keyChange{
+			keyChanges = append(keyChanges, keyChange{
 				Before: p,
 				After:  []string{str.(string)[len("raw:"):]},
-			}
+			})
+			continue
 		} else if strings.HasPrefix(str.(string), "eval:") {
 			expr, t := extractExpressionAndExpectedType(str.(string)[len("eval:"):])
 			if t != String && t != Array {
 				panic(fmt.Sprintf("Last element of path must be a string or an array: %v", p))
 			}
-			spec := FromSpec(&invocationSpec).
-				AddVariable("$cur", p[0:len(p)-1]).
-				Build()
-			v, err := EvaluateExpression(ret, expr, []JSONType{String, Array}, *spec)
+			builder := FromSpec(&invocationSpec).
+				AddVariable("$cur", p[0:len(p)-1])
+			for _, f := range CreateKeySideRefLocalFuncs() {
+				builder = builder.AddFunction(f[0].(string), f[1].(int), f[2].(int), f[3].(func(any, []any) any))
+			}
+			v, err := EvaluateExpression(input, expr, []JSONType{String, Array}, *builder.Build())
 			if err != nil {
+				if strings.Contains(err.Error(), "reflocal cannot be used in a key") {
+					return nil, fmt.Errorf("%v: in key: %v at: %v", err, str, toPathExpression(p[0:len(p)-1]))
+				}
 				panic(fmt.Sprintf("Failed to evaluate jq expression: %v", err))
 			}
-			w := toStringArray(v)
-			ret := keyChange{
+			keyChanges = append(keyChanges, keyChange{
 				Before: p,
-				After:  w,
-			}
-			return ret
+				After:  toStringArray(v),
+			})
+			continue
 		}
 		panic(fmt.Sprintf("Last element of path must start with eval: or raw: %v", p))
-	})
+	}
 	for _, c := range keyChanges {
 		var v any
 		v, ok := GetAtPath(ret, c.Before)

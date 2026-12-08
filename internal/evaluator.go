@@ -24,17 +24,30 @@ import (
 // copies the whole result once, when it hands it to its caller, so that code
 // outside the evaluator cannot change what the evaluator remembers.
 type Evaluator struct {
-	source         map[string]any
+	source map[string]any
+	// input is source with every ContextString replaced by its text: the
+	// input (.) of every expression.
+	input          map[string]any
 	invocationSpec InvocationSpec
 	baseDir        string
 	searchPaths    []string
-	// values holds finished positions, keyed by positionKey.
+	// values holds finished positions, keyed by positionKey, and finished
+	// local nodes, keyed by localKey.
 	values map[string]any
-	// pending holds the positions being evaluated, in order: the current chain.
-	pending [][]any
+	// pending holds the positions and local nodes being evaluated, in order:
+	// the current chain.
+	pending []pendingEntry
 	// onEvaluate, when set, is called each time a position starts being evaluated
 	// (that is, when its value is not cached yet). It exists for tests.
 	onEvaluate func(path []any)
+	// onEvaluateLocal, when set, is called each time a local node starts being
+	// evaluated. It exists for tests.
+	onEvaluateLocal func(ctx *Context, name string)
+}
+
+type pendingEntry struct {
+	key   string
+	label string
 }
 
 // NewEvaluator creates an evaluator for source, the document after key-side
@@ -42,6 +55,7 @@ type Evaluator struct {
 func NewEvaluator(source map[string]any, invocationSpec InvocationSpec, baseDir string, searchPaths []string) *Evaluator {
 	return &Evaluator{
 		source:         source,
+		input:          plainCopy(source).(map[string]any),
 		invocationSpec: invocationSpec,
 		baseDir:        baseDir,
 		searchPaths:    searchPaths,
@@ -78,26 +92,28 @@ func (e *Evaluator) evaluate(path []any) (any, error) {
 	if v, ok := e.values[key]; ok {
 		return v, nil
 	}
-	for i, p := range e.pending {
-		if positionKey(p) == key {
-			return nil, e.circularReferenceError(i, path)
-		}
-	}
 	src, ok := GetAtPath(e.source, path)
 	if !ok {
 		return nil, fmt.Errorf("path: %v not found in object: %s", toPathExpression(path), marshal(e.source))
 	}
-
-	e.pending = append(e.pending, path)
-	defer func() { e.pending = e.pending[:len(e.pending)-1] }()
+	if err := e.enter(key, toPathExpression(path)); err != nil {
+		return nil, err
+	}
+	defer e.leave()
 	if e.onEvaluate != nil {
 		e.onEvaluate(path)
 	}
 
 	var ret any
 	switch x := src.(type) {
+	case ContextString:
+		v, err := e.evaluateString(x.Text, path, x.Ctx)
+		if err != nil {
+			return nil, err
+		}
+		ret = v
 	case string:
-		v, err := e.evaluateString(x, path)
+		v, err := e.evaluateString(x, path, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -131,8 +147,9 @@ func (e *Evaluator) evaluate(path []any) (any, error) {
 	return ret, nil
 }
 
-// evaluateString evaluates a string found in the source at path.
-func (e *Evaluator) evaluateString(str string, path []any) (any, error) {
+// evaluateString evaluates a string found in the source at path. ctx is the
+// context of the file in which the string is written.
+func (e *Evaluator) evaluateString(str string, path []any, ctx *Context) (any, error) {
 	if strings.HasPrefix(str, prefixRaw) {
 		return str[len(prefixRaw):], nil
 	}
@@ -154,25 +171,174 @@ func (e *Evaluator) evaluateString(str string, path []any) (any, error) {
 		AddFunction(CreateRefFunc(e, path, str)).
 		AddFunction(CreateRefExprFunc(e, path, str)).
 		AddFunction(CreateRefTagFunc(e, path, str)).
+		AddFunction(CreateRefLocalFunc(e, ctx, str)).
+		AddFunction(CreateRefLocalExprFunc(e, ctx, str)).
 		AddFunction(CreateReadFileFunc(e.source, path, str, e.baseDir, e.searchPaths)).
 		Build()
-	ret, err := EvaluateExpression(e.source, expr, []JSONType{expectedType}, *spec)
+	ret, err := EvaluateExpression(e.input, expr, []JSONType{expectedType}, *spec)
 	if err != nil {
 		return nil, fmt.Errorf("%v: in expression: %v at: %v", err, str, toPathExpression(path))
 	}
 	return ret, nil
 }
 
-// circularReferenceError reports the cycle found when path is asked for while
-// it is still being evaluated: the positions of the pending chain from path's
-// first occurrence onwards, in the order they were entered, then path again.
-func (e *Evaluator) circularReferenceError(from int, path []any) error {
-	chain := make([]string, 0, len(e.pending)-from+1)
-	for _, p := range e.pending[from:] {
-		chain = append(chain, toPathExpression(p))
+// errNoPosition is reported when an expression in a local node read by
+// reflocal uses something that needs a position.
+const errNoPosition = "a local node has no position"
+
+// evaluateLocalString evaluates a string of a local node read by reflocal,
+// which has no position. ctx is the context of the file in which the string is
+// written.
+func (e *Evaluator) evaluateLocalString(str string, ctx *Context, name string) (any, error) {
+	if strings.HasPrefix(str, prefixRaw) {
+		return str[len(prefixRaw):], nil
 	}
-	chain = append(chain, toPathExpression(path))
-	return fmt.Errorf("circular reference detected: %v", strings.Join(chain, " -> "))
+	if !strings.HasPrefix(str, prefixEval) {
+		return str, nil
+	}
+	expr, expectedType := extractExpressionAndExpectedType(str[len(prefixEval):])
+	noPosition := func(fname string, minArity, maxArity int) (string, int, int, func(any, []any) any) {
+		return fname, minArity, maxArity, func(any, []any) any {
+			return fmt.Errorf("%s: %s cannot be used in it", errNoPosition, fname)
+		}
+	}
+	baseDir := e.baseDir
+	if ctx != nil && ctx.baseDir != "" {
+		baseDir = ctx.baseDir
+	}
+	spec := FromSpec(&e.invocationSpec).
+		AddFunction(CreateToPathArrayFunc()).
+		AddFunction(CreateToPathExprFunc()).
+		AddFunction(CreateParentOfFunc(nil, str)).
+		AddFunction(noPosition("parent", 0, 1)).
+		AddFunction(CreateRefFunc(e, nil, str)).
+		AddFunction(CreateRefExprFunc(e, nil, str)).
+		AddFunction(noPosition("reftag", 1, 1)).
+		AddFunction(CreateRefLocalFunc(e, ctx, str)).
+		AddFunction(CreateRefLocalExprFunc(e, ctx, str)).
+		AddFunction(CreateReadFileFunc(e.source, nil, str, baseDir, e.searchPaths)).
+		Build()
+	ret, err := EvaluateExpression(e.input, expr, []JSONType{expectedType}, *spec)
+	if err != nil {
+		if isUndefinedPositionVariable(err) {
+			err = fmt.Errorf("%s: $cur and $curexpr cannot be used in it", errNoPosition)
+		}
+		return nil, fmt.Errorf("%v: in expression: %v in local node %q", err, str, name)
+	}
+	return ret, nil
+}
+
+// isUndefinedPositionVariable tells whether err is the compiler's report of
+// $cur or $curexpr being used where they are not defined.
+func isUndefinedPositionVariable(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "variable not defined: $cur")
+}
+
+// LocalValue returns the value of the local node name in ctx, evaluated once
+// for each context. The value may share structure with other values and must
+// not be changed.
+func (e *Evaluator) LocalValue(ctx *Context, name string) (any, error) {
+	def, ok := ctx.Lookup(name)
+	if !ok {
+		return nil, fmt.Errorf("local node %q is not found", name)
+	}
+	key := localKey(ctx, name)
+	if v, ok := e.values[key]; ok {
+		return v, nil
+	}
+	if err := e.enter(key, fmt.Sprintf("local node %q", name)); err != nil {
+		return nil, err
+	}
+	defer e.leave()
+	if e.onEvaluateLocal != nil {
+		e.onEvaluateLocal(ctx, name)
+	}
+
+	var v any
+	switch d := def.(type) {
+	case map[string]any:
+		if ctx.pool == nil {
+			return nil, fmt.Errorf("local node %q cannot be resolved", name)
+		}
+		obj, _, err := ctx.pool.pullLocalNode(name, d, ctx)
+		if err != nil {
+			return nil, err
+		}
+		v = obj
+	case localSource:
+		v = wrapExpressions(d.text, d.ctx)
+	default:
+		v = d
+	}
+	ret, err := e.evaluateLocal(v, ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	e.values[key] = ret
+	return ret, nil
+}
+
+// evaluateLocal evaluates the strings of v, part of the local node name found
+// in ctx, each in the context it carries.
+func (e *Evaluator) evaluateLocal(v any, ctx *Context, name string) (any, error) {
+	switch x := v.(type) {
+	case ContextString:
+		return e.evaluateLocalString(x.Text, x.Ctx, name)
+	case string:
+		return e.evaluateLocalString(x, ctx, name)
+	case map[string]any:
+		m := make(map[string]any, len(x))
+		for _, k := range sortedKeys(x) {
+			r, err := e.evaluateLocal(x[k], ctx, name)
+			if err != nil {
+				return nil, err
+			}
+			m[k] = r
+		}
+		return m, nil
+	case []any:
+		a := make([]any, len(x))
+		for i := range x {
+			r, err := e.evaluateLocal(x[i], ctx, name)
+			if err != nil {
+				return nil, err
+			}
+			a[i] = r
+		}
+		return a, nil
+	default:
+		return plainCopy(x), nil
+	}
+}
+
+// enter pushes key onto the pending chain, or reports a circular reference
+// when key is already on it.
+func (e *Evaluator) enter(key, label string) error {
+	for i, p := range e.pending {
+		if p.key == key {
+			chain := make([]string, 0, len(e.pending)-i+1)
+			for _, q := range e.pending[i:] {
+				chain = append(chain, q.label)
+			}
+			chain = append(chain, label)
+			return fmt.Errorf("circular reference detected: %v", strings.Join(chain, " -> "))
+		}
+	}
+	e.pending = append(e.pending, pendingEntry{key: key, label: label})
+	return nil
+}
+
+func (e *Evaluator) leave() {
+	e.pending = e.pending[:len(e.pending)-1]
+}
+
+func localKey(ctx *Context, name string) string {
+	b, err := json.Marshal([]string{"local", ctx.id, name})
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
 }
 
 // positionKey returns a string that identifies a position. Unlike a path

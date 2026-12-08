@@ -1,8 +1,10 @@
 package internal
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 // Context is the set of local nodes that names written in a file can refer
@@ -19,6 +21,8 @@ type Context struct {
 	// baseDir is the directory of the file whose names are looked up in this
 	// context; a name that is not a local node is resolved as a file from it.
 	baseDir string
+	// pool resolves the inheritances of a local node read by reflocal.
+	pool *NodePool
 }
 
 // emptyContext is the context the file that is run is pulled into.
@@ -107,6 +111,8 @@ func unwrapNames(v any) any {
 		return x
 	case ContextName:
 		return x.Name
+	case ContextString:
+		return x
 	default:
 		return v
 	}
@@ -148,4 +154,87 @@ func (in *contextInterner) intern(derivation string) string {
 	id := strconv.Itoa(len(in.ids) + 1)
 	in.ids[derivation] = id
 	return id
+}
+
+// ContextString is a value-side "eval:" string, which keeps the context of
+// the file it is written in through merging and key-side evaluation, so that
+// reflocal in it finds names where the expression was written.
+type ContextString struct {
+	Text string
+	Ctx  *Context
+}
+
+func (s ContextString) String() string {
+	return s.Text
+}
+
+// MarshalJSON renders the string itself, so that diagnostics show the
+// document as it was written.
+func (s ContextString) MarshalJSON() ([]byte, error) {
+	return json.Marshal(s.Text)
+}
+
+// MarshalJSON renders the name itself.
+func (n ContextName) MarshalJSON() ([]byte, error) {
+	return json.Marshal(n.Name)
+}
+
+// MarshalJSON renders the text of the local node.
+func (s localSource) MarshalJSON() ([]byte, error) {
+	return json.Marshal(s.text)
+}
+
+// wrapExpressions replaces every "eval:" string value found in v with a
+// ContextString carrying ctx. Keys and entries of $extends and $includes are
+// left as they are.
+func wrapExpressions(v any, ctx *Context) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, child := range x {
+			if k == Extends.String() || k == Includes.String() {
+				continue
+			}
+			x[k] = wrapExpressions(child, ctx)
+		}
+		return x
+	case []any:
+		for i, child := range x {
+			x[i] = wrapExpressions(child, ctx)
+		}
+		return x
+	case string:
+		if strings.HasPrefix(x, prefixEval) {
+			return ContextString{Text: x, Ctx: ctx}
+		}
+		return x
+	default:
+		return v
+	}
+}
+
+// plainCopy returns a deep copy of v in which every ContextString,
+// ContextName, and string-valued local node is replaced by its text.
+func plainCopy(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		m := make(map[string]any, len(x))
+		for k, child := range x {
+			m[k] = plainCopy(child)
+		}
+		return m
+	case []any:
+		a := make([]any, len(x))
+		for i, child := range x {
+			a[i] = plainCopy(child)
+		}
+		return a
+	case ContextString:
+		return x.Text
+	case ContextName:
+		return x.Name
+	case localSource:
+		return x.text
+	default:
+		return v
+	}
 }

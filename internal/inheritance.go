@@ -118,20 +118,22 @@ func (p *NodePool) resolveDocument(obj map[string]any, modules []*JqModule, look
 	}
 
 	suffix := "|" + derivation + "|" + lookup.id + "|" + kind.String()
-	fileCtx := &Context{baseDir: baseDir}
+	fileCtx := &Context{baseDir: baseDir, pool: p}
 	wrapNames(obj, fileCtx, true)
+	wrapExpressions(obj, fileCtx)
 	for name, def := range own {
 		if text, ok := def.(string); ok {
 			own[name] = localSource{text: text, ctx: fileCtx}
 			continue
 		}
 		wrapNames(def, fileCtx, false)
+		own[name] = wrapExpressions(def, fileCtx)
 	}
 	rootNodes, err := combineContexts(own, lookup, kind)
 	if err != nil {
 		return nil, err
 	}
-	rootCtx := &Context{id: p.contexts.intern("root" + suffix), nodes: rootNodes, baseDir: baseDir}
+	rootCtx := &Context{id: p.contexts.intern("root" + suffix), nodes: rootNodes, baseDir: baseDir, pool: p}
 
 	scope, err := p.scopeOf(obj, own, rootCtx)
 	if err != nil {
@@ -254,6 +256,7 @@ func (p *NodePool) pullLocalNode(name string, def any, ctx *Context) (map[string
 			return nil, nil, err
 		}
 		wrapNames(m, d.ctx, false)
+		wrapExpressions(m, d.ctx)
 		obj = m
 		modules = compilerOptions(module)
 	default:
