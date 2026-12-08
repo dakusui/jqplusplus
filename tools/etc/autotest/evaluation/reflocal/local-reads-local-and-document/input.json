@@ -1,0 +1,8 @@
+{
+  "$local": {
+    "host": "h",
+    "url": "eval:string:\"http://\" + reflocal([\"host\"]) + \":\" + (ref([\"port\"]) | tostring)"
+  },
+  "port": 80,
+  "u": "eval:string:reflocal([\"url\"])"
+}

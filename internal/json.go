@@ -78,6 +78,10 @@ func readJSON(targetFileAbsPath string) (any, *JqModule, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return parseJSON(data)
+}
+
+func parseJSON(data []byte) (any, *JqModule, error) {
 	var obj any
 	if err := json.Unmarshal(data, &obj); err != nil {
 		return nil, nil, err
@@ -106,14 +110,19 @@ func readJQ(targetFileAbsPath string) (any, *JqModule, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return parseJQ(data, targetFileAbsPath)
+}
+
+// parseJQ parses jq source as a module named after the base name of name,
+// up to its first dot.
+func parseJQ(data []byte, name string) (any, *JqModule, error) {
 	query, err := gojq.Parse(string(data))
 	if err != nil {
 		return nil, nil, err
 	}
-	name := filepath.Base(targetFileAbsPath)
-	name = strings.SplitN(filepath.Base(targetFileAbsPath), ".", 2)[0]
-	ret := gojq.WithModuleLoader(newModuleLoader(name, query))
-	return map[string]any{}, &JqModule{Name: name, CompilerOption: ret}, nil
+	moduleName := strings.SplitN(filepath.Base(name), ".", 2)[0]
+	ret := gojq.WithModuleLoader(newModuleLoader(moduleName, query))
+	return map[string]any{}, &JqModule{Name: moduleName, CompilerOption: ret}, nil
 }
 
 func readYAML(path string) (any, *JqModule, error) {
@@ -121,7 +130,10 @@ func readYAML(path string) (any, *JqModule, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return parseYAML(data)
+}
 
+func parseYAML(data []byte) (any, *JqModule, error) {
 	var m map[string]any
 	if err := yaml.Unmarshal(data, &m); err != nil {
 		return nil, nil, err
@@ -130,8 +142,16 @@ func readYAML(path string) (any, *JqModule, error) {
 }
 
 func readTOML(path string) (any, *JqModule, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	return parseTOML(data)
+}
+
+func parseTOML(data []byte) (any, *JqModule, error) {
 	var m map[string]any
-	if _, err := toml.DecodeFile(path, &m); err != nil {
+	if _, err := toml.Decode(string(data), &m); err != nil {
 		return nil, nil, err
 	}
 	return m, nil, nil
@@ -142,7 +162,10 @@ func readJSON5(path string) (any, *JqModule, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return parseJSON5(b)
+}
 
+func parseJSON5(b []byte) (any, *JqModule, error) {
 	var m map[string]any
 	if err := json5.Unmarshal(b, &m); err != nil {
 		return nil, nil, err
@@ -159,6 +182,10 @@ func readHOCON(path string) (any, *JqModule, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return parseHOCON(data)
+}
+
+func parseHOCON(data []byte) (any, *JqModule, error) {
 	conf, err := hocon.ParseString(string(data))
 	if err != nil {
 		return nil, nil, err
@@ -171,6 +198,31 @@ func readHOCON(path string) (any, *JqModule, error) {
 	}
 
 	return objectToMap(obj), nil, nil
+}
+
+// parseBytes parses data in the format that the extension of name selects,
+// as ReadFileAsJSONElement does for a file with that name.
+func parseBytes(name string, data []byte) (any, *JqModule, error) {
+	ft, ok := detectFileType(name)
+	if !ok {
+		return nil, nil, fmt.Errorf("unsupported file type: %q (%s); supported extensions are: %s", filepath.Ext(name), name, SupportedExtensions)
+	}
+	switch ft {
+	case JSON:
+		return parseJSON(data)
+	case JQ:
+		return parseJQ(data, name)
+	case YAML:
+		return parseYAML(data)
+	case TOML:
+		return parseTOML(data)
+	case JSON5:
+		return parseJSON5(data)
+	case HOCON:
+		return parseHOCON(data)
+	default:
+		return nil, nil, fmt.Errorf("unsupported file type: %q (%s)", ft, name)
+	}
 }
 
 func objectToMap(o hocon.Object) map[string]any {

@@ -1,0 +1,12 @@
+{
+  "$local": {
+    "t": {
+      "p": "eval:array:$cur"
+    }
+  },
+  "a": {
+    "$extends": [
+      "t"
+    ]
+  }
+}

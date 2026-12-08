@@ -1,0 +1,3 @@
+ERROR
+[$]local is allowed only at the root of a file
+[.]k

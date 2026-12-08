@@ -1,0 +1,11 @@
+{
+  "$extends": [
+    "util.jq"
+  ],
+  "$local": {
+    "db": {
+      "host": "b-db"
+    }
+  },
+  "url": "eval:string:util::endpoint"
+}

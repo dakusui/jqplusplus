@@ -1,0 +1,8 @@
+{
+  "$local": {
+    "db": {
+      "host": "a-db"
+    }
+  },
+  "url": "eval:string:\"http://\" + reflocal([\"db\", \"host\"])"
+}

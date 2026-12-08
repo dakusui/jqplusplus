@@ -1,0 +1,6 @@
+{
+  "$local": {
+    "n": 3
+  },
+  "a": "eval:number:reflocal([\"n\"]) * 2"
+}

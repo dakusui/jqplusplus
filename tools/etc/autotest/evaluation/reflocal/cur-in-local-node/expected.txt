@@ -1,0 +1,2 @@
+ERROR
+a local node has no position

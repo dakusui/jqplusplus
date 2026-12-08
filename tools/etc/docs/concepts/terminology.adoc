@@ -94,6 +94,25 @@ The full priority order from highest to lowest is:
 
   $includes (later entries) → $includes (earlier entries) → current object → $extends (earlier entries) → $extends (later entries)
 
+=== Local Nodes (`$local`)
+
+*Local nodes* are named values kept out of the output, which other parts of the document can pull in or read.
+Which local nodes a name refers to is defined by link:design-principles.html[Principle 6, Pull-Chain Scope].
+
+*Local node*:: A local node is an entry of the `$local` object at the root of a file; its name can be used in `$extends` and `$includes` like a file name, and its value can be read with `reflocal`.
+
+*Pull in*:: A file pulls in another file or a local node when it names it in `$extends` or `$includes`.
+
+*Puller*:: The puller is the file that names the file or local node it pulls in.
+
+*Pulling node*:: The pulling node is the node that holds the `$extends` or `$includes`: the root of the puller for a file-level pull, or a node inside it for a node-level pull.
+
+*Sibling*:: Siblings are files pulled in at the same pulling node.
+
+*Scope*:: The scope of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.
+
+*Context*:: The context of a file is the set of local nodes that names written in that file can refer to: its scope, combined with the context of its puller computed without the files pulled in at the same pulling node.
+
 === Expression Evaluation (`eval:`)
 
 *Expression evaluation* is the mechanism by which string values or keys prefixed with `eval:` are replaced by the result of evaluating the suffix as a jq expression.

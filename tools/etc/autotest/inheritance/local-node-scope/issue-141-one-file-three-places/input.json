@@ -1,0 +1,11 @@
+{
+  "$extends": [
+    "a.json++",
+    "b.json++"
+  ],
+  "c": {
+    "$extends": [
+      "common.json++"
+    ]
+  }
+}

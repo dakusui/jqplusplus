@@ -1,0 +1,12 @@
+{
+  "$local": {
+    "db": {
+      "host": "db.example.com",
+      "port": 5432
+    }
+  },
+  "url": "eval:string:\"postgres://\" + reflocal([\"db\", \"host\"]) + \":\" + (reflocal(\".db.port\") | tostring)",
+  "pool": {
+    "port": "eval:number:reflocalexpr(\".db.port\")"
+  }
+}

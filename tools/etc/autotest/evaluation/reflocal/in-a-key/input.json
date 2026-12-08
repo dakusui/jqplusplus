@@ -1,0 +1,6 @@
+{
+  "$local": {
+    "k": "name"
+  },
+  "eval:string:reflocal([\"k\"])": 1
+}

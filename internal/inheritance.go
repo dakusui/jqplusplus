@@ -5,98 +5,274 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 )
 
-// LoadAndResolveInheritances loads a JSON file, resolves filelevel, and returns the merged result as a map.
+// LoadAndResolveInheritances loads a file, resolves its inheritances, and
+// returns the merged result.
 func LoadAndResolveInheritances(baseDir string, filename string, searchPaths []string) (*NodeEntryValue, error) {
-	sessionDirectory := CreateSessionDirectory()
-	defer func() {
-		err := os.RemoveAll(sessionDirectory)
-		if err != nil {
-			_, _ = fmt.Fprintln(os.Stderr, fmt.Errorf("failed to remove directory: %s", err))
-		}
-	}()
-
-	nodeEntryValue, err := NewNodePoolWithBaseSearchPaths(baseDir, sessionDirectory, searchPaths).ReadNodeEntryValue(baseDir, filename, []*JqModule{})
+	pool := NewNodePool(baseDir, searchPaths)
+	nodeEntryValue, err := pool.readEntry(filename, emptyContext(baseDir), Extends, []*JqModule{})
 	if err != nil {
 		return nil, err
 	}
+	unwrapNames(nodeEntryValue.Obj)
 	if err := GroundMarkers(nodeEntryValue.Obj); err != nil {
 		return nil, err
 	}
 	return nodeEntryValue, nil
 }
 
-// LoadAndResolveInheritancesRecursively loads a JSON file, resolves $extends or $includes recursively, and merges parents.
-func LoadAndResolveInheritancesRecursively(baseDir string, targetFile string, nodepool NodePool) (*NodeEntryValue, error) {
-	var optional bool
-	if strings.HasSuffix(targetFile, "?") {
+// readEntry finds name in ctx, first as a local node and then as a file, and
+// returns it with its inheritances resolved. A file is resolved in the
+// context it is pulled into, ctx, through kind. compilerOptions are the jq
+// modules known so far; the modules of the entry are appended to them.
+func (p *NodePool) readEntry(name string, ctx *Context, kind InheritType, compilerOptions []*JqModule) (*NodeEntryValue, error) {
+	optional := false
+	if strings.HasSuffix(name, "?") {
 		optional = true
-		targetFile = targetFile[:len(targetFile)-1]
+		name = name[:len(name)-1]
 	}
-	absPath, err := ResolveFilePath(targetFile, baseDir, nodepool.SearchPaths())
+	if def, ok := ctx.Lookup(name); ok {
+		obj, modules, err := p.pullLocalNode(name, def, ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &NodeEntryValue{Obj: obj, CompilerOptions: appendModules(compilerOptions, modules)}, nil
+	}
+	absPath, err := ResolveFilePath(filepath.Clean(name), ctx.baseDir, p.SearchPaths())
 	if optional && errors.Is(err, fs.ErrNotExist) {
-		return &NodeEntryValue{Obj: map[string]any{}, CompilerOptions: make([]*JqModule, 0)}, nil
+		return &NodeEntryValue{Obj: map[string]any{}, CompilerOptions: appendModules(compilerOptions, nil)}, nil
 	}
 	if err != nil {
-		return nil, composeFileNotFoundError(targetFile)
+		return nil, composeFileNotFoundError(name)
 	}
+	resolved, err := p.resolveFile(absPath, ctx, kind)
+	if err != nil {
+		return nil, err
+	}
+	return &NodeEntryValue{Obj: DeepCopyAs(resolved.obj), CompilerOptions: appendModules(compilerOptions, resolved.modules)}, nil
+}
 
-	// From this point on, inheritance resolution must be anchored at the
-	// actual resolved file location, not the caller's baseDir.
+func appendModules(a, b []*JqModule) []*JqModule {
+	ret := make([]*JqModule, 0, len(a)+len(b))
+	ret = append(ret, a...)
+	return append(ret, b...)
+}
+
+// resolveFile reads the file at absPath and resolves it in the context it is
+// pulled into, lookup, through kind. The result is cached by all three.
+func (p *NodePool) resolveFile(absPath string, lookup *Context, kind InheritType) (*resolvedFile, error) {
+	key := nodeCacheKey{absPath: absPath, lookup: lookup.id, kind: kind}
+	if resolved, ok := p.cache[key]; ok {
+		slog.Debug("NodePool:CacheHit", "file", absPath, "lookup", lookup.id)
+		return resolved, nil
+	}
 	resolvedBaseDir := filepath.Dir(absPath)
-
-	if nodepool.IsVisited(absPath) {
-		visitedFiles := append(nodepool.VisitedFiles(absPath), absPath)
-		circulatingFiles := formatCirculatingFileLoop(visitedFiles, resolvedBaseDir)
-		return nil, fmt.Errorf("circular inheritance detected: [%s]", circulatingFiles)
+	if loop := p.enter("file:"+absPath, absPath); loop != nil {
+		return nil, fmt.Errorf("circular inheritance detected: [%s]", formatCirculatingFileLoop(loop, resolvedBaseDir))
 	}
-	nodepool.MarkVisited(absPath)
+	defer p.leave()
 
 	obj, compilerOption, err := ReadFileAsJSONObject(absPath)
 	if err != nil {
 		return nil, err
 	}
+	resolved, err := p.resolveDocument(obj, compilerOptions(compilerOption), lookup, kind, resolvedBaseDir, absPath)
+	if err != nil {
+		return nil, err
+	}
+	p.cache[key] = resolved
+	return resolved, nil
+}
 
-	{
-		// Materialize local nodes
-		localNodeDirectoryBase := nodepool.SessionDirectory()
-		absDir := SessionSubdirectory(localNodeDirectoryBase, baseDir, targetFile)
-		err := os.MkdirAll(absDir, 0o755)
-		if err != nil {
-			return nil, fmt.Errorf("failed: mkdir temp dir: %w", err)
+// resolveDocument resolves the inheritances of obj, the content of a file in
+// baseDir, pulled into lookup through kind, as Principle 6 describes:
+//
+//   - the $local object at the root is taken out of obj;
+//   - names at the root are looked up in the file's own local nodes combined
+//     with lookup, so they never see what the files pulled in at the root bring;
+//   - the scope of the file is its own local nodes merged with the scopes of
+//     the files pulled in at the root, with the precedence of content;
+//   - names below the root are looked up in the context of the file, its
+//     scope combined with lookup.
+func (p *NodePool) resolveDocument(obj map[string]any, modules []*JqModule, lookup *Context, kind InheritType, baseDir string, derivation string) (*resolvedFile, error) {
+	own := map[string]any{}
+	if v, ok := obj["$local"]; ok && v != nil {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf(`"$local" must be an object (map[string]any), got %T`, v)
 		}
-		nodepool.Enter(absDir)
-		_, err = MaterializeLocalNodes(obj, nodepool.LocalNodeDirectory())
-		if err != nil {
+		own = m
+	}
+	delete(obj, "$local")
+	if err := checkNoNestedLocal(obj, nil); err != nil {
+		return nil, err
+	}
+	for _, name := range sortedKeys(own) {
+		if err := checkNoNestedLocal(own[name], []any{"$local", name}); err != nil {
 			return nil, err
 		}
-		delete(obj, "$local")
 	}
+
+	suffix := "|" + derivation + "|" + lookup.id + "|" + kind.String()
+	fileCtx := &Context{baseDir: baseDir, pool: p}
+	wrapNames(obj, fileCtx, true)
+	wrapExpressions(obj, fileCtx)
+	for name, def := range own {
+		if text, ok := def.(string); ok {
+			own[name] = localSource{text: text, ctx: fileCtx}
+			continue
+		}
+		wrapNames(def, fileCtx, false)
+		own[name] = wrapExpressions(def, fileCtx)
+	}
+	rootNodes, err := combineContexts(own, lookup, kind)
+	if err != nil {
+		return nil, err
+	}
+	rootCtx := &Context{id: p.contexts.intern("root" + suffix), nodes: rootNodes, baseDir: baseDir, pool: p}
+
+	scope, err := p.scopeOf(obj, own, rootCtx)
+	if err != nil {
+		return nil, composeInheritanceResolutionErr(err, "file")
+	}
+	fileNodes, err := combineContexts(scope, lookup, kind)
+	if err != nil {
+		return nil, err
+	}
+	fileCtx.id = p.contexts.intern("file" + suffix)
+	fileCtx.nodes = fileNodes
 
 	var nodeEntryValue *NodeEntryValue
 	{
-		// File-level inheritance
-		slog.Debug("BEGIN: File-level inheritance: ", "targetFile", targetFile)
-		nodeEntryValue, err = expandFileLevelInheritances(obj, compilerOptions(compilerOption), nodepool, resolvedBaseDir)
+		slog.Debug("BEGIN: File-level inheritance: ", "file", derivation)
+		nodeEntryValue, err = resolveBothInheritances(obj, modules, p, rootCtx)
 		if err != nil {
 			return nil, composeInheritanceResolutionErr(err, "file")
 		}
-		slog.Debug("END:   File-level inheritance: ", "targetFile", targetFile)
+		slog.Debug("END:   File-level inheritance: ", "file", derivation)
 	}
 	{
-		// Node-level inheritance
-		nodeEntryValue, err = expandNodeLevelInheritances(nodeEntryValue.Obj, nodeEntryValue.CompilerOptions, nodepool, resolvedBaseDir)
+		nodeEntryValue, err = expandNodeLevelInheritances(nodeEntryValue.Obj, nodeEntryValue.CompilerOptions, p, fileCtx)
 		if err != nil {
 			return nil, composeInheritanceResolutionErr(err, "node")
 		}
 	}
-	return nodeEntryValue, nil
+	return &resolvedFile{obj: nodeEntryValue.Obj, modules: nodeEntryValue.CompilerOptions, scope: scope}, nil
 }
+
+// scopeOf merges own with the scopes of the files named at the root of obj,
+// looked up in rootCtx: $extends entries below own, the first entry winning,
+// and $includes entries above own, the last entry winning.
+func (p *NodePool) scopeOf(obj map[string]any, own map[string]any, rootCtx *Context) (map[string]any, error) {
+	scopes := func(kind InheritType) ([]map[string]any, error) {
+		v, ok := obj[kind.String()]
+		if !ok {
+			return nil, nil
+		}
+		names, err := parseInheritsField(v, kind, rootCtx)
+		if err != nil {
+			return nil, err
+		}
+		Reverse(names) // parseInheritsField returns the entries last first
+		var ret []map[string]any
+		for _, n := range names {
+			name := strings.TrimSuffix(n.Name, "?")
+			if _, ok := n.Ctx.Lookup(name); ok {
+				continue // a local node has no scope of its own
+			}
+			absPath, err := ResolveFilePath(filepath.Clean(name), n.Ctx.baseDir, p.SearchPaths())
+			if err != nil {
+				continue // reported when the content is resolved
+			}
+			resolved, err := p.resolveFile(absPath, n.Ctx, kind)
+			if err != nil {
+				return nil, fmt.Errorf("%v: parent: %v", err, n.Name)
+			}
+			ret = append(ret, resolved.scope)
+		}
+		return ret, nil
+	}
+	extended, err := scopes(Extends)
+	if err != nil {
+		return nil, err
+	}
+	included, err := scopes(Includes)
+	if err != nil {
+		return nil, err
+	}
+	scope := map[string]any{}
+	for i := len(extended) - 1; i >= 0; i-- {
+		if scope, err = mergeObjects(scope, DeepCopyAs(extended[i])); err != nil {
+			return nil, err
+		}
+	}
+	if scope, err = mergeObjects(scope, DeepCopyAs(own)); err != nil {
+		return nil, err
+	}
+	for _, s := range included {
+		if scope, err = mergeObjects(scope, DeepCopyAs(s)); err != nil {
+			return nil, err
+		}
+	}
+	return scope, nil
+}
+
+// localSource is a local node whose value is a string: the text of a
+// document in the format that the extension of its name selects, as if it
+// were a file with that name. ctx is the context of the file defining it.
+type localSource struct {
+	text string
+	ctx  *Context
+}
+
+// pullLocalNode returns the definition def of the local node name, found in
+// ctx, with its inheritances resolved. Names in the definition are looked up
+// in the context of the file that defines it.
+func (p *NodePool) pullLocalNode(name string, def any, ctx *Context) (map[string]any, []*JqModule, error) {
+	if loop := p.enter("local:"+ctx.id+":"+name, fmt.Sprintf("local node %q", name)); loop != nil {
+		return nil, nil, fmt.Errorf("circular inheritance detected: [%s]", formatCirculatingFileLoop(loop, ""))
+	}
+	defer p.leave()
+
+	var obj map[string]any
+	var modules []*JqModule
+	switch d := def.(type) {
+	case map[string]any:
+		obj = DeepCopyAs(d)
+	case localSource:
+		v, module, err := parseBytes(name, []byte(d.text))
+		if err != nil {
+			return nil, nil, fmt.Errorf("%v: failed to read local node %q", err, name)
+		}
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil, nil, fmt.Errorf("expected JSON object, but got %T(%v): in local node %q", v, v, name)
+		}
+		if err := checkNoNestedLocal(m, []any{"$local", name}); err != nil {
+			return nil, nil, err
+		}
+		wrapNames(m, d.ctx, false)
+		wrapExpressions(m, d.ctx)
+		obj = m
+		modules = compilerOptions(module)
+	default:
+		return nil, nil, fmt.Errorf("expected JSON object, but got %T(%v): in local node %q", def, def, name)
+	}
+	nodeEntryValue, err := resolveBothInheritances(obj, modules, p, ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	nodeEntryValue, err = expandNodeLevelInheritances(nodeEntryValue.Obj, nodeEntryValue.CompilerOptions, p, ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nodeEntryValue.Obj, nodeEntryValue.CompilerOptions, nil
+}
+
 func composeFileNotFoundError(filename string) error {
 	return fmt.Errorf("file not found: %q", filename)
 }
@@ -108,13 +284,14 @@ func compilerOptions(compilerOption *JqModule) []*JqModule {
 	return []*JqModule{compilerOption}
 }
 
-func expandFileLevelInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool NodePool, baseDir string) (*NodeEntryValue, error) {
-	nodeEntryValue, err := resolveBothInheritances(obj, compilerOptions, nodepool, baseDir)
-	return nodeEntryValue, err
-}
-
-func expandNodeLevelInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool NodePool, baseDir string) (*NodeEntryValue, error) {
+// expandNodeLevelInheritances resolves $extends and $includes below the root
+// of obj, outermost first. Their entries carry the context they are looked up
+// in; ctx is used for an entry that does not.
+func expandNodeLevelInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool *NodePool, ctx *Context) (*NodeEntryValue, error) {
 	for _, nodepath := range DistinctBy(Map(Sort(Paths(obj, lastElementIsOneOf("$extends", "$includes")), lessPathArrays), DropLast[any]), pathKey) {
+		if len(nodepath) == 0 {
+			continue
+		}
 		slog.Debug("BEGIN: Node-level inheritance: ", "nodepath", nodepath)
 		internal, ok := GetAtPath(obj, ToAnySlice(nodepath))
 		if !ok {
@@ -124,7 +301,7 @@ func expandNodeLevelInheritances(obj map[string]any, compilerOptions []*JqModule
 		if !ok {
 			continue
 		}
-		nodeEntryValue, err := resolveBothInheritances(internalObj, compilerOptions, nodepool, baseDir)
+		nodeEntryValue, err := resolveBothInheritances(internalObj, compilerOptions, nodepool, ctx)
 		if err != nil {
 			np := toPathExpression(nodepath)
 			return nil, fmt.Errorf("%s: at '%v'", err, np)
@@ -137,43 +314,43 @@ func expandNodeLevelInheritances(obj map[string]any, compilerOptions []*JqModule
 	return &NodeEntryValue{Obj: obj, CompilerOptions: compilerOptions}, nil
 }
 
-func resolveBothInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool NodePool, baseDir string) (*NodeEntryValue, error) {
+func resolveBothInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool *NodePool, ctx *Context) (*NodeEntryValue, error) {
 	ret := &NodeEntryValue{Obj: obj, CompilerOptions: compilerOptions}
-	ret, err := resolveInheritances(ret.Obj, ret.CompilerOptions, nodepool, baseDir, Extends)
+	ret, err := resolveInheritances(ret.Obj, ret.CompilerOptions, nodepool, ctx, Extends)
 	if err != nil {
 		return nil, err
 	}
-	ret, err = resolveInheritances(ret.Obj, ret.CompilerOptions, nodepool, baseDir, Includes)
+	ret, err = resolveInheritances(ret.Obj, ret.CompilerOptions, nodepool, ctx, Includes)
 	if err != nil {
 		return nil, err
 	}
 	return ret, nil
 }
 
-func resolveInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool NodePool, baseDir string, mergeType InheritType) (*NodeEntryValue, error) {
+func resolveInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool *NodePool, ctx *Context, mergeType InheritType) (*NodeEntryValue, error) {
 	tmpCompilerOptions := compilerOptions
 	// Check for $extends or $includes
 	inherits, ok := obj[mergeType.String()]
 	if ok {
-		parentFiles, err := parseInheritsField(inherits, mergeType)
+		parents, err := parseInheritsField(inherits, mergeType, ctx)
 		if err != nil {
 			return nil, err
 		}
 		if mergeType.IsOrderReversed() {
-			Reverse(parentFiles)
+			Reverse(parents)
 		}
 		var mergedParents map[string]any
-		for i, parent := range parentFiles {
-			nodeEntryValue, err := nodepool.ReadNodeEntryValue(baseDir, parent, tmpCompilerOptions)
+		for i, parent := range parents {
+			nodeEntryValue, err := nodepool.readEntry(parent.Name, parent.Ctx, mergeType, tmpCompilerOptions)
 			if err != nil {
-				return nil, fmt.Errorf("%v: parent: %v", err, parent)
+				return nil, fmt.Errorf("%v: parent: %v", err, parent.Name)
 			}
 			if i == 0 {
 				mergedParents = nodeEntryValue.Obj
 			} else {
 				mergedParents, err = mergeObjects(mergedParents, nodeEntryValue.Obj)
 				if err != nil {
-					return nil, fmt.Errorf("%v: parent: %v", err, parent)
+					return nil, fmt.Errorf("%v: parent: %v", err, parent.Name)
 				}
 			}
 			tmpCompilerOptions = append(tmpCompilerOptions, nodeEntryValue.CompilerOptions...)
@@ -191,17 +368,24 @@ func resolveInheritances(obj map[string]any, compilerOptions []*JqModule, nodepo
 	return &NodeEntryValue{Obj: obj, CompilerOptions: tmpCompilerOptions}, nil
 }
 
-// parseInheritsField parses the $extends field, which can be a string or array of strings.
-func parseInheritsField(val any, inherits InheritType) ([]string, error) {
+// parseInheritsField parses the value of $extends or $includes, which must
+// be an array of names, and returns the names last first. An entry without a
+// context is looked up in ctx.
+func parseInheritsField(val any, inherits InheritType, ctx *Context) ([]ContextName, error) {
 	switch v := val.(type) {
 	case []any:
-		var result []string
+		var result []ContextName
 		for _, item := range v {
-			str, ok := item.(string)
-			if !ok {
-				return nil, fmt.Errorf("%s array must contain only strings: %v", inherits.String(), v)
+			var name ContextName
+			switch x := item.(type) {
+			case string:
+				name = ContextName{Name: x, Ctx: ctx}
+			case ContextName:
+				name = x
+			default:
+				return nil, fmt.Errorf("%s array must contain only strings: %v", inherits.String(), unwrapNames(DeepCopy(v)))
 			}
-			result = Insert(result, 0, str)
+			result = Insert(result, 0, name)
 		}
 		return result, nil
 	default:

@@ -1,0 +1,7 @@
+{
+  "$local": {
+    "z": null
+  },
+  "p": "eval:number:try reflocal([\"port\"]) catch 8000",
+  "q": "eval:bool:reflocal([\"z\"]) == null"
+}

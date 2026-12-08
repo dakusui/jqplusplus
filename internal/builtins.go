@@ -2,6 +2,7 @@ package internal
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -183,4 +184,83 @@ func marshal(v any) any {
 		return v
 	}
 	return string(ret)
+}
+
+// CreateRefLocalFunc returns a builtin function descriptor for "reflocal".
+// The builtin takes one argument: a path array whose first element is the
+// name of a local node, or a path expression string, which it passes to
+// "reflocalexpr". It returns the value at the rest of the path in the value
+// of that local node, found in ctx, the context of the file in which the
+// expression is written. The returned tuple is (name, minArgs, maxArgs, impl).
+func CreateRefLocalFunc(evaluator *Evaluator, ctx *Context, expression string) (string, int, int, func(any, []any) any) {
+	return "reflocal", 1, 1, func(input any, args []any) any {
+		switch p := args[0].(type) {
+		case []any:
+			return resolveRefLocal(evaluator, ctx, p, expression)
+		case string:
+			return resolveRefLocalExpr(evaluator, ctx, p, expression)
+		default:
+			return fmt.Errorf("expression: %s; reflocal(%v): the argument must be an array or a string", expression, marshal(args[0]))
+		}
+	}
+}
+
+// CreateRefLocalExprFunc returns a builtin function descriptor for
+// "reflocalexpr". The builtin takes one argument: a path expression string
+// (e.g. ".db.host") whose first segment is the name of a local node, and
+// returns the value at that path, like "reflocal".
+// The returned tuple is (name, minArgs, maxArgs, impl).
+func CreateRefLocalExprFunc(evaluator *Evaluator, ctx *Context, expression string) (string, int, int, func(any, []any) any) {
+	return "reflocalexpr", 1, 1, func(input any, args []any) any {
+		pathexp, ok := args[0].(string)
+		if !ok {
+			return fmt.Errorf("expression: %s; reflocalexpr(%v): the argument must be a string", expression, marshal(args[0]))
+		}
+		return resolveRefLocalExpr(evaluator, ctx, pathexp, expression)
+	}
+}
+
+// errRefLocalInKey is returned by reflocal and reflocalexpr in a key-side
+// expression.
+var errRefLocalInKey = errors.New("reflocal cannot be used in a key")
+
+// CreateKeySideRefLocalFuncs returns descriptors for "reflocal" and
+// "reflocalexpr" that fail, because key-side expressions cannot read local
+// nodes.
+func CreateKeySideRefLocalFuncs() [][4]any {
+	f := func(any, []any) any {
+		return errRefLocalInKey
+	}
+	return [][4]any{{"reflocal", 1, 1, f}, {"reflocalexpr", 1, 1, f}}
+}
+
+func resolveRefLocalExpr(evaluator *Evaluator, ctx *Context, pathexp string, expression string) any {
+	path, err := PathExpressionToPathArray(pathexp)
+	if err != nil {
+		return err
+	}
+	return resolveRefLocal(evaluator, ctx, path, expression)
+}
+
+// resolveRefLocal returns the value at path[1:] in the value of the local
+// node path[0] in ctx. A missing name or step is an error; null is a value.
+func resolveRefLocal(evaluator *Evaluator, ctx *Context, path []any, expression string) any {
+	if len(path) == 0 {
+		return fmt.Errorf("expression: %s; reflocal: the path is empty", expression)
+	}
+	name, ok := path[0].(string)
+	if !ok {
+		return fmt.Errorf("expression: %s; reflocal(%v): the first element must be the name of a local node", expression, marshal(path))
+	}
+	v, err := evaluator.LocalValue(ctx, name)
+	if err != nil {
+		return err
+	}
+	rest := normalizePath(path[1:])
+	ret, ok := GetAtPath(v, rest)
+	if !ok {
+		p, _ := PathArrayToPathExpression(path)
+		return fmt.Errorf("%s is not found in local node %q", p, name)
+	}
+	return DeepCopy(ret)
 }
