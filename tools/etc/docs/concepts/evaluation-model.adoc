@@ -17,19 +17,19 @@ Each stage reads from the result of the previous one; no stage revisits earlier 
          |           +- resolve $extends and $includes at the
     +----+----+      |  top level of the current object
     | Parse{o}|      |
-    +----+----+      |                                    +- write $local node definitions to a temporary
-         |           |                                    |  session directory as real files
+    +----+----+      |                                    +- merge own $local with those of files pulled
+         |           |                                    |  in at the root, as the scope of the file
          :           |                                    |
          V           |                                    |       Inheritance mechanism
 +--------------------|------------------------------------|----------------------------+
 |                    |                                    |                            |
-|          file-level inheritance             local node materialization               |
+|          file-level inheritance             scope of local nodes                     |
 |                 +----+                               +-----+                         |
 |   +-------------+ {o}+-=----------+     +------------+ {o} +-=-----------+           |
 |   |             +----+            |     |            +-----+             | 0...n     |
 |   V                               V     V                                V           |
 | +------+                         +-------+                         +------------+    |
-| |Source|                         |Work(1)|                         |LocalNodes  |    |
+| |Source|                         |Work(1)|                         |Scope       |    |
 | |{d}   |                         |{d}    |                         |{d}         |    |
 | +------+                         +-------+                         +------------+    |
 |                                      ^                                   ^           |
@@ -96,8 +96,12 @@ Both directives are handled by the same underlying merge engine; the difference 
 
 *Resolving parents*
 
-For each filename listed in `$extends` or `$includes`, `jq{plus}{plus}` resolves the file against the search path (current file's directory → local node search paths → `JF_PATH`), then recursively applies the full pipeline (stages 1–4) to that parent file.
-The result is cached in a _node pool_ so that each file is evaluated at most once per `jq{plus}{plus}` invocation, even when it is referenced from multiple places.
+Before anything else, the `$local` object at the root of the file is taken out of it, so that it never merges as content.
+A `$local` key anywhere else is an error.
+
+For each name listed in `$extends` or `$includes`, `jq{plus}{plus}` first looks for a local node with that name, as Stage 3 describes, and otherwise resolves the name as a file against the search path (current file's directory → `JF_PATH`).
+It then recursively applies the full pipeline (stages 1–4) to that parent, in the context described in Stage 3.
+The result is cached in a _node pool_ so that each file is evaluated at most once per context, even when it is referenced from multiple places.
 
 Circular inheritance chains are detected by tracking visited absolute paths.
 If a file that is already being resolved appears again in the chain, an error is reported immediately.
@@ -137,25 +141,43 @@ In other words, `$includes` fragments override everything that `$extends` and th
 
 `$extends` is always resolved before `$includes`, so that `$includes` can override the combined result.
 
-==== Stage 3 — Materialize local nodes
+==== Stage 3 — Scope of local nodes
 
-Objects defined under the `$local` key are extracted and written as individual files in a temporary _session directory_ that is created fresh for each top-level `jq{plus}{plus}` invocation.
-Each local node name becomes its own file (e.g. `BaseThing` becomes a file `BaseThing` with no extension, treated as JSON).
+A _local node_ is an entry of the `$local` object at the root of a file.
+Local nodes never appear in the output.
+Which local nodes a name can refer to is decided by link:design-principles.html[Principle 6, Pull-Chain Scope]; this stage is where `jq{plus}{plus}` applies it.
 
-The session directory is placed on the front of the search path for the duration of processing.
-This is what allows local node names to be used in `$extends` and `$includes` by bare name: they resolve against the session directory first.
-Local node scope is tied to the file that defined them—specifically to the object tree rooted at that file—so local nodes from a parent are visible inside nodes that extend that parent, but not from unrelated sibling nodes.
+The _scope_ of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.
+The _context_ of a file is its scope combined with the context of the puller, and it is what every name written in the file is looked up in: names in `$extends` and `$includes` below the root, and names given to `reflocal` in the file's expressions.
+Names at the root of the file are looked up while its scope is still being built, in the file's own local nodes combined with the puller's context, so they never see what the files pulled in at the root bring.
 
-The `$local` key is removed from the object before further processing.
-At the end of the invocation, the session directory is deleted.
+[source]
+----
+                 pulled in through $extends      pulled in through $includes
+
+higher           puller's context                pulled file's scope
+  ^                 |   merged over                 |   merged over
+  |                 v                               v
+lower            pulled file's scope             puller's context
+
+pulled file's scope = $extends parents' scopes < its own $local < $includes fragments' scopes
+----
+
+Local nodes with the same name merge as content does, so a puller can override part of a local node that a file it pulls in uses, and the override reaches every structure and expression of that file that uses the local node.
+
+A file pulled in at several pulling nodes is resolved once for each context, so the same name in it can refer to different local nodes at different places.
+Each string that depends on a context, an `$extends` or `$includes` entry below the root or a value-side `eval:` expression, keeps the context of the file it was written in when values are merged.
+
+Inside the definition of a local node, the local node's own name is a circular reference and is reported as an error.
 
 ==== Stage 4 — Node-level inheritance
 
 After file-level inheritance is settled, the entire object is scanned for nested objects that themselves contain `$extends` or `$includes` keys.
 These are resolved in _outermost-first_ order: a node at depth 1 is processed before a node at depth 2 that might be contained within it.
 
-The same merge engine, search path, caching, and circular-reference detection used in stage 3 apply here too.
-Node-level inheritance therefore has exactly the same semantics as file-level inheritance; only the scope differs.
+The same merge engine, name lookup, caching, and circular-reference detection used in stage 2 apply here too.
+A name at a nested node is looked up in the context of the file in which the node is written.
+Node-level inheritance therefore has exactly the same semantics as file-level inheritance; only the place of the pulling node differs.
 
 ==== Stage 5 — Key-side evaluation
 
@@ -177,7 +199,7 @@ All string values in the object that start with `eval:` or `raw:` are evaluated,
 - An `eval:` value is compiled and executed as a jq expression.
   Its input (`.`) is the document as structural composition and key-side evaluation left it, before any value-side evaluation; reading `.x` therefore yields `.x` as written, which may be an unevaluated `eval:` string.
   To obtain the value `.x` has in the output, use a reference such as `ref(["x"])`.
-  The expression has access to the builtin variables `$cur` and `$curexpr`, which hold its position, and to the JSON{plus}{plus} builtin functions (`ref`, `refexpr`, `reftag`, `parent`, `parentof`, `topatharray`, `topathexpr`, `readfile`).
+  The expression has access to the builtin variables `$cur` and `$curexpr`, which hold its position, and to the JSON{plus}{plus} builtin functions (`ref`, `refexpr`, `reftag`, `reflocal`, `reflocalexpr`, `parent`, `parentof`, `topatharray`, `topathexpr`, `readfile`).
 
 Values are evaluated _on demand_: a position is evaluated the first time its value is needed, either because the output needs it or because a reference asks for it, and the result is remembered for the rest of the invocation.
 
@@ -203,7 +225,12 @@ The result of an expression is final: it is not scanned for `eval:` or `raw:` st
 The remainder of a `raw:` value is final in the same way.
 This keeps data obtained by a reference as data: if `.a` is the escaped value `raw:eval:not`, both `.a` and `ref(["a"])` are the string `eval:not`.
 
-Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions involved.
+`reflocal` returns the value of a local node, found in the context of the file in which the expression is written.
+The value is evaluated once for each context, by the same procedure, and its result is final.
+A local node has no position, so its expressions cannot use `$cur`, `$curexpr`, `parent`, or `reftag`.
+`reflocal` cannot be used on the key side.
+
+Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions and local nodes involved.
 
 ==== Stage 7 — Output
 
@@ -219,15 +246,12 @@ The node pool is the shared state that persists across all recursive inheritance
 Its two main responsibilities are:
 
 *Caching.*
-A `NodeEntryKey` (base directory + filename) maps to a `NodeEntryValue` (resolved object + accumulated jq modules).
-The first time a file is requested, it is fully resolved through stages 1–4 and the result is stored.
-Subsequent requests for the same file return the cached result directly, avoiding redundant work and ensuring consistent results when the same file is extended from multiple places.
+A file and the context it is pulled into map to the resolved object and its accumulated jq modules.
+The first time a file is requested in a context, it is fully resolved through stages 1–4 and the result is stored.
+Subsequent requests for the same file in an equal context return the cached result directly, avoiding redundant work.
 
-*Search path management.*
-The node pool maintains a stack of local node directories.
-When a file is entered for processing, its session-local node directory is pushed onto the stack.
-When processing returns from that file, the directory is popped.
-The full search path at any point is: current file's base directory + local node directory stack + `JF_PATH` entries.
+*Name lookup.*
+A name is looked up first among the local nodes of the context, which are kept in memory, then as a file in the current file's base directory and the `JF_PATH` entries.
 
 === Merge Object Semantics
 

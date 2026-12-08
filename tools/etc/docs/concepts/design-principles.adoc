@@ -83,7 +83,7 @@ jq{plus}{plus} meets it by evaluating each position on demand, the first time it
 
 **A file sees what it defines, what it inherits, and what the files that pulled it in can see, but never what arrived alongside it:**
 A _local node_ is an entry of the `$local` object at the root of a file.
-Its name can be used in `$extends` and `$includes` like a file name.
+Its name can be used in `$extends` and `$includes` like a file name, and its value can be read in an expression with `reflocal`.
 A file _pulls in_ another file when it names it in `$extends` or `$includes`.
 The file that names it is the _puller_, and the node that holds the `$extends` or `$includes` is the _pulling node_.
 Files pulled in at the same pulling node are _siblings_.
@@ -96,6 +96,8 @@ The _context_ of a file is the set of local nodes that names written in that fil
   Where both define a name, the precedence follows content: through `$extends` the puller's local node wins, and through `$includes` the pulled file's local node wins.
 
 The rule is the same for file-level and node-level pulls, and for every way of naming a local node.
+An expression is written in a file like any other value, so `reflocal` finds a name in the context of the file in which the expression is written, wherever the expression lands.
+A function in a jq module is treated as pulled in by the expression that calls it.
 
 An override in a file therefore reaches the structures and expressions it inherits, as an override in a subclass reaches the methods of its superclass that use it:
 
