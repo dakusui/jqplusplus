@@ -150,7 +150,7 @@ check_docker() {
 check_skills() {
   local skill missing="" unlinked=""
   for skill in openspec openspec-propose openspec-apply-change openspec-archive-change openspec-update-change \
-    jqpp-propose jqpp-implement jqpp-revise jqpp-archive jqpp-land jqpp-fix; do
+    jqpp-propose jqpp-implement jqpp-revise jqpp-archive jqpp-converge jqpp-land jqpp-fix; do
     [[ -f ".agents/skills/${skill}/SKILL.md" ]] || missing="${missing} ${skill}"
     [[ -f ".claude/skills/${skill}/SKILL.md" ]] || unlinked="${unlinked} ${skill}"
   done

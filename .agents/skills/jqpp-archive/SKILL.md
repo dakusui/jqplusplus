@@ -1,6 +1,6 @@
 ---
 name: jqpp-archive
-description: Archive a finished jq++ change - merge its OpenSpec delta into openspec/specs/ in a draft pull request at the top of its stack, then mark the stack ready once CI passes. This is the archive step that jqpp-implement runs after the last phase; run it on its own to archive again after jqpp-revise changed an archived delta, or when the user says "jqpp archive".
+description: Archive a finished jq++ change - merge its OpenSpec delta into openspec/specs/ in a draft pull request at the top of its stack, then converge the stack's reviews with jqpp-converge, which marks it ready. This is the archive step that jqpp-implement runs after the last phase; run it on its own to archive again after jqpp-revise changed an archived delta, or when the user says "jqpp archive".
 metadata:
   author: jqplusplus
   version: "1.0"
@@ -29,6 +29,6 @@ The archive pull request is reviewed with the rest of the stack; `/jqpp-land` me
 
 5. **Open or update the archive pull request.** Commit (`docs: archive <change-id>`), then `gh stack submit --auto`, which opens it as a draft, or `gh stack push` if it is already open. Leave it a draft for now: every pull request in a stack stays a draft until the stack is ready to land. Describe it with `gh pr edit`: which requirements change in `openspec/specs/`, and the pull requests of the stack.
 
-6. **Mark the stack ready when it is ready to land.** Wait for CI on every pull request of the stack (`gh pr checks <number> --watch`, in the background). The stack is ready to land when the plan pull request carries `plan-approved`, the archive pull request is on top, and CI passed on every pull request; then mark every pull request of the stack ready for review (`gh pr ready <number>`). If CI fails, leave them drafts and report the failure. After `/jqpp-revise`, `plan-approved` may still be missing: then leave them drafts, and mark them ready once the label is added again.
+6. **Converge, then mark the stack ready.** Run the `jqpp-converge` skill on the stack. It waits for CI, requests an AI review of each phase pull request, fixes or answers every review comment, and marks every pull request of the stack ready for review once the stack is ready to land: the plan pull request carries `plan-approved`, the archive pull request is on top, CI passed on every pull request, and the stack is converged. If CI fails, or it does not converge, the pull requests stay drafts: report why. After `/jqpp-revise`, `plan-approved` may still be missing: then they stay drafts, and are marked ready once the label is added again.
 
-7. **Stop.** Report the pull request URL, and whether the stack is now marked ready. Tell the user to review the stack, reading closely how `openspec/specs/` changes where the delta modifies or removes existing requirements, then run `/jqpp-land` to merge the stack. Do not merge here.
+7. **Stop.** Report the pull request URL, whether the stack converged and is now marked ready, and the threads started by people that are still unresolved, since they block landing. Tell the user to review the stack, reading closely how `openspec/specs/` changes where the delta modifies or removes existing requirements, then run `/jqpp-land` to merge the stack. Do not merge here.

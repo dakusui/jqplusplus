@@ -29,8 +29,9 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Approve a plan
 | Add the `plan-approved` label to the plan pull request.
 
-| Implement the next phase
-| `/jqpp-implement` -- adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request and, once CI passes, marks the stack ready.
+| Implement an approved plan
+| `/jqpp-implement`, or say "do it" -- adds a pull request for each remaining phase, then the archive pull request, converges the stack, and marks it ready.
+`/jqpp-implement one` stops after the next phase.
 
 | Revise an approved plan
 | `/jqpp-revise` -- amends the plan pull request and rebases the phases above it.
@@ -42,10 +43,13 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | `gh pr ready <number>` for every pull request of the stack, as soon as it is ready to land (see <<Ready to Land>>).
 
 | Land a stack
-| `/jqpp-land` -- merges the whole stack once it is marked ready.
+| `/jqpp-land` -- merges the whole stack once it is marked ready and every thread that a person started is resolved.
+
+| Handle review comments, from people or from an AI review
+| `/jqpp-converge` -- fixes or answers them, round by round (see <<Converging Reviews>>).
 
 | Fix something small
-| `/jqpp-fix` -- one pull request against `main` (see <<When a Change Is Needed>>).
+| `/jqpp-fix` -- one pull request against `main` (see <<When a Change Is Needed>>); it ends with `/jqpp-converge`.
 
 | Release
 | `gh workflow run release.yml -f commit=<sha>` on a `main` commit whose CI passed (see <<Releases>>).
@@ -207,15 +211,17 @@ A stack is *ready to land* when all of the following hold:
 * For a stack with an OpenSpec change, its top pull request is the archive pull request, `change/<change-id>/archive`.
 For a stack without one, the user has said that its last pull request is finished.
 * CI passed on every pull request of the stack (`gh pr checks <number>`).
+* The stack is converged (see <<Converging Reviews>>).
 
 Whoever first notices that a stack is ready to land marks every pull request of it ready for review with `gh pr ready <number>`, without waiting to be asked.
-Typical moments are CI finishing on the archive pull request, `plan-approved` being added again to a finished stack, and CI passing again after a fix.
+Typical moments are `/jqpp-converge` finishing after the archive pull request was opened, `plan-approved` being added again to a finished stack, and CI passing again after a fix.
 Marking the stack ready is a separate step from landing it: it tells reviewers that the stack is complete, and lets GitHub report whether it is mergeable.
 `/jqpp-land` merges only a stack that is marked ready.
 A pull request that is marked ready could be merged on its own; never do that, but land the whole stack with `/jqpp-land`.
 
 When a stack that was marked ready stops being ready to land, mark every pull request of it as a draft again with `gh pr ready --undo <number>`.
 This happens when `/jqpp-revise` withdraws `plan-approved`, when a phase is reworked, or when CI fails.
+A new review comment on a stack that is marked ready does not make it a draft again: run `/jqpp-converge`, and land only once it is converged again and no thread that a person started is left unresolved.
 
 A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.
 
@@ -240,6 +246,45 @@ The issue number, if there is one, goes in the description of the plan pull requ
 Git cannot hold both `change/<change-id>` and `change/<change-id>/plan`, so never create a branch named after the change ID alone.
 
 A single pull request outside a stack uses `<type>/<slug>-<issue>`, for example `fix/yq-underscore-67`.
+
+=== Converging Reviews
+
+A pull request is *converged* when every review comment on it has been fixed or answered, and the last AI review of it found nothing new.
+A stack is converged when every pull request of it is.
+`/jqpp-converge` brings a stack, or a pull request from `/jqpp-fix`, to that state, and is run again whenever new comments arrive.
+
+A *review comment* is any comment that reviews a pull request: an inline comment, the body of a review, or a comment on its conversation.
+It may come from a person or from an AI review, and both are handled the same way.
+
+An *AI review* is a review of a pull request by an AI agent.
+In Claude Code it is `/code-review --comment <number>` at its default level, which posts its findings as inline comments; another agent uses its own equivalent and posts its findings the same way, so that every finding can be read and answered on GitHub.
+It looks for defects in the code and tests, so that people can spend their attention where judgement is needed: the concepts documentation, the requirements, and the archive pull request (see <<What Is Written Where>>).
+It does not replace their review.
+Each phase pull request gets one, against the branch below it, and so does a pull request from `/jqpp-fix`, against `main`.
+The plan pull request is argued by people under `plan-approved`, and the archive pull request is produced by OpenSpec's archive workflow, so neither gets an AI review; comments that people leave on them are still handled.
+
+`/jqpp-converge` works in rounds.
+Each round:
+
+. Waits until CI passed on every pull request involved, so that the AI review does not repeat what CI reports.
+. Requests an AI review of each pull request that changed since its last one.
+. Handles every review comment that has neither a fix nor an answer yet:
+** A real defect is fixed in the pull request it belongs to, and the reply names the commit.
+In a stack, the stack is then rebased with `gh stack rebase`.
+** A comment that is not a defect, in the agent's judgement, gets a reply saying why.
+** A comment that would change what the plan says, including any comment on the plan pull request that asks for a change, is not acted on: the round stops, and the user is told to run `/jqpp-revise`.
+** A question that only a person can settle, such as a choice of name or of scope, gets a reply that proposes an answer and asks the person to decide.
+. Resolves the threads of the AI review that it fixed or answered.
+It never resolves a thread that a person started: that person resolves it, or reopens the discussion.
+. If the round changed anything, asks each person whose comment led to a fix to review again (`gh pr edit <number> --add-reviewer <login>`), and starts another round.
+
+It stops when a round finds nothing to handle, or after three rounds.
+The limit keeps an AI review that finds something new every time from looping; when it is reached, `/jqpp-converge` reports what is left, and the stack is not converged.
+`/jqpp-converge` does not wait for people: a person reviews again at their own pace, and their new comments are handled the next time it runs.
+
+Being converged is not enough to land.
+A thread that a person started blocks landing until that person resolves it, even when it has an answer: an answer is the agent's view, and only the person can say that it settles their comment.
+So `/jqpp-land` refuses while any pull request of the stack has such a thread unresolved, and a pull request from `/jqpp-fix` is merged only once none is left on it.
 
 === Continuous Integration
 
@@ -272,6 +317,9 @@ Configure a branch protection rule (or ruleset) for `main` that requires these s
 Require the summary rather than the individual jobs: the test matrix produces one check per combination, and a required check that no longer exists blocks every pull request.
 
 Also require branches to be up to date before merging, so the checks ran against the code that will land.
+
+Also require conversation resolution before merging, so that GitHub itself refuses a merge while a review thread is unresolved (see <<Converging Reviews>>).
+This holds for threads of the AI review too, which `/jqpp-converge` resolves once it has fixed or answered them.
 
 === Releases
 
@@ -307,8 +355,11 @@ They wrap the OpenSpec skills and `gh stack`, so a contributor names an activity
 
 | `/jqpp-implement`
 | Refuses unless the plan pull request carries `plan-approved`.
-Adds the next phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
-When that phase ticks the last box of `tasks.md`, it also runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, and, once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
+Implements every remaining phase in turn: for each, adds the phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
+After the phase that ticks the last box of `tasks.md`, it runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, runs `/jqpp-converge` on the stack, and marks the stack ready (see <<Ready to Land>>).
+So once the plan is approved, one run, or just "do it", takes the change to a stack that is ready to land.
+`/jqpp-implement one` stops after the next phase instead.
+It stops early, and reports why, when a phase shows that the plan is wrong (suggesting `/jqpp-revise`), when a failing test or CI cannot be fixed within the phase, or when `/jqpp-converge` reaches its limit of rounds; the stack then stays as drafts.
 
 | `/jqpp-revise`
 | Removes `plan-approved`, marks the stack as drafts again if it was marked ready, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
@@ -317,15 +368,20 @@ When that phase ticks the last box of `tasks.md`, it also runs the archive step 
 | The archive step that `/jqpp-implement` runs after the last phase, also available on its own.
 Refuses unless every task is done.
 Archives the change on the archive branch, adding it if it is missing, and opens or updates the archive pull request as a draft.
-Once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
+Then runs `/jqpp-converge` on the stack and marks it ready (see <<Ready to Land>>).
 Run it by hand to archive again after `/jqpp-revise` has changed a delta that was already archived.
 
 | `/jqpp-land`
-| Refuses unless the stack is marked ready (see <<Ready to Land>>) and CI still passes on every pull request of it; after asking, merges the whole stack with `gh stack merge`.
+| Refuses unless the stack is marked ready (see <<Ready to Land>>), CI still passes on every pull request of it, it is still converged, and no thread that a person started is unresolved; after asking, merges the whole stack with `gh stack merge`.
 Then closes the issue with a pointer to the specification.
 
 | `/jqpp-fix`
 | Runs `tools/bin/precheck`, creates a `<type>/<slug>-<issue>` branch from `main`, checks that the fix comes with a regression test, and opens one pull request.
+Then runs `/jqpp-converge` on it.
+
+| `/jqpp-converge`
+| Runs rounds of review on a stack or on a pull request from `/jqpp-fix`: waits for CI, requests an AI review of each pull request that changed, then fixes or answers every review comment, from people and from the AI review alike, until a round finds nothing or three rounds have run (see <<Converging Reviews>>).
+Stops and suggests `/jqpp-revise` when a comment would change the plan.
 |===
 
 Skill names use the `jqpp-` prefix because a skill name may contain only lowercase letters, digits, and hyphens.

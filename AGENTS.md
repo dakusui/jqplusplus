@@ -15,5 +15,6 @@
 ## Development Workflow
 
 - `tools/etc/docs/development/workflow.adoc` is the authority on branches, stacks, and pull requests.
-- As soon as you notice that a stack is ready to land, as that page's "Ready to Land" section defines it, mark every pull request of it ready for review with `gh pr ready`, without waiting to be asked. Typical moments: CI finishing on the archive pull request, `plan-approved` added again to a finished stack, CI passing again after a fix. Do not leave it to `/jqpp-land`.
-- When a stack that was marked ready stops being ready to land, mark its pull requests as drafts again with `gh pr ready --undo`.
+- As soon as you notice that a stack is ready to land, as that page's "Ready to Land" section defines it, mark every pull request of it ready for review with `gh pr ready`, without waiting to be asked. Typical moments: `/jqpp-converge` finishing on a stack with its archive pull request, `plan-approved` added again to a finished stack, CI passing again after a fix. Do not leave it to `/jqpp-land`.
+- When review comments arrive on a stack or on a pull request from `/jqpp-fix`, from people or from an AI review, handle them with `/jqpp-converge`. Never resolve a review thread that a person started.
+- When a stack that was marked ready stops being ready to land, mark its pull requests as drafts again with `gh pr ready --undo`. A new review comment, or an open thread that a person started, is the exception: keep the stack marked ready and run `/jqpp-converge`; `/jqpp-land` refuses until it is converged and those threads are resolved.

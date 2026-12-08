@@ -169,13 +169,13 @@
   <rect x="1070" y="636" width="4" height="180" fill="var(--text-accent)"/>
   <text x="1086" y="659" class="ch">implement</text>
   <text x="1086" y="682" class="cm">/jqpp-implement</text>
-  <text x="1086" y="700" class="cs">apply: one phase, tick its boxes</text>
+  <text x="1086" y="700" class="cs">apply: each phase, tick its boxes</text>
   <text x="1086" y="716" class="cb">phase PRs — stacked on the plan</text>
   <text x="1086" y="730" class="cs">only after plan-approved</text>
   <text x="1086" y="750" class="cs">archive: after the last phase,</text>
   <text x="1086" y="764" class="cs">delta merged into openspec/specs/</text>
   <text x="1086" y="782" class="cb">archive PR — top of the stack</text>
-  <text x="1086" y="798" class="cs">once CI passes, mark the stack ready</text>
+  <text x="1086" y="798" class="cs">converge, then mark the stack ready</text>
 
   <rect x="1070" y="832" width="252" height="92" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
   <rect x="1070" y="832" width="4" height="92" fill="var(--text-accent)"/>

@@ -1,6 +1,6 @@
 ---
 name: jqpp-fix
-description: Make a small jq++ fix or refactoring that changes no specified behaviour, as one pull request against main with a regression test. Use for bug fixes that restore documented behaviour, refactorings, and other small changes, or when the user says "jqpp fix".
+description: Make a small jq++ fix or refactoring that changes no specified behaviour, as one pull request against main with a regression test, and converge its reviews with jqpp-converge. Use for bug fixes that restore documented behaviour, refactorings, and other small changes, or when the user says "jqpp fix".
 metadata:
   author: jqplusplus
   version: "1.0"
@@ -23,4 +23,6 @@ One pull request against `main`, outside any stack.
 
 6. **Open the pull request.** Commit, push, and `gh pr create --base main`. Reference the issue with "Fixes #N" when there is one, and say how the regression test covers it.
 
-7. **Stop.** Report the pull request URL.
+7. **Converge.** Run the `jqpp-converge` skill on the pull request: it waits for CI, requests an AI review, and fixes or answers every review comment.
+
+8. **Stop.** Report the pull request URL, whether it converged, and the threads started by people that are still unresolved. Do not merge it: it is merged only once it is converged and every thread that a person started is resolved.
