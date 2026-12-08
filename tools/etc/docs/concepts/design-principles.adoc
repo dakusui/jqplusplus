@@ -1,6 +1,6 @@
 == Design Principles
 
-JSON{plus}{plus} was designed around five principles.
+JSON{plus}{plus} was designed around six principles.
 
 === Principle 1 — Completeness and Compatibility
 
@@ -78,3 +78,53 @@ In JSON{plus}{plus} it is expressed with structural composition: the expressions
 
 This principle rules out evaluation strategies whose results depend on when an expression happens to run.
 jq{plus}{plus} meets it by evaluating each position on demand, the first time its value is needed, and remembering the result.
+
+=== Principle 6 — Pull-Chain Scope
+
+**A file sees what it defines, what it inherits, and what the files that pulled it in can see, but never what arrived alongside it:**
+A _local node_ is an entry of the `$local` object at the root of a file.
+Its name can be used in `$extends` and `$includes` like a file name.
+A file _pulls in_ another file when it names it in `$extends` or `$includes`.
+The file that names it is the _puller_, and the node that holds the `$extends` or `$includes` is the _pulling node_.
+Files pulled in at the same pulling node are _siblings_.
+
+The _scope_ of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as the file's content.
+The _context_ of a file is the set of local nodes that names written in that file can refer to:
+
+* The context of the file that is run is its scope.
+* The context of a file that is pulled in is its scope combined with the puller's context, where the puller's context is computed without the files pulled in at the same pulling node.
+  Where both define a name, the precedence follows content: through `$extends` the puller's local node wins, and through `$includes` the pulled file's local node wins.
+
+The rule is the same for file-level and node-level pulls, and for every way of naming a local node.
+
+An override in a file therefore reaches the structures and expressions it inherits, as an override in a subclass reaches the methods of its superclass that use it:
+
+[source]
+----
+a.json++   {"$local": {"db": {"host": "a-db", "port": 5432}},
+            "conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++"],
+            "$local": {"db": {"host": "r-db"}}}
+
+output of r.json++   {"conn": {"host": "r-db", "port": 5432}}
+----
+
+Siblings, on the other hand, never see each other's local nodes, so the meaning of a file never depends on which files are pulled in next to it:
+
+[source]
+----
+a.json++   {"$local": {"db": {"host": "a-db"}}}
+
+b.json++   {"conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++", "b.json++"]}
+
+output of r.json++   error: db is not found
+----
+
+The exclusion applies to the pulling node, not to the file.
+A file pulled in at several pulling nodes has one context for each, and every value keeps the context of the route by which it arrived.
+
+Principle 5 fixes where an expression is evaluated, and this principle fixes which local nodes a name refers to.
+Both are decided by how the document is composed, never by the order in which files are read or expressions are evaluated.
