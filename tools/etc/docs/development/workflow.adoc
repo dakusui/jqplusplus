@@ -45,7 +45,7 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | `/jqpp-land` -- merges the whole stack once it is marked ready.
 
 | Fix something small
-| `/jqpp-fix` -- one pull request against `main` (see <<When a Change Is Needed>>).
+| `/jqpp-fix` -- one pull request against `main` (see <<When a Change Is Needed>>); once CI passes, it runs the AI review.
 
 | Release
 | `gh workflow run release.yml -f commit=<sha>` on a `main` commit whose CI passed (see <<Releases>>).
@@ -220,24 +220,6 @@ This happens when `/jqpp-revise` withdraws `plan-approved`, when a phase is rewo
 
 A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.
 
-==== AI Review
-
-An *AI review* is a review of a phase pull request by an AI agent, made before the stack is marked ready.
-It looks for defects in the code and tests, so that the people who review the stack before landing can spend their attention where judgement is needed: the concepts documentation, the requirements, and the archive pull request (see <<What Is Written Where>>).
-It does not replace their review.
-
-In Claude Code, run `/code-review --comment <number>` at its default level; it posts its findings as inline comments on the pull request.
-Another agent uses its own equivalent and posts its findings the same way, so that every finding can be read and answered on GitHub.
-
-* Review each phase pull request, against the branch below it.
-The plan pull request is argued by people under `plan-approved`, and the archive pull request is produced by OpenSpec's archive workflow, so neither gets an AI review.
-* Start once CI passed on the stack, so that the review does not repeat what CI reports.
-* Fix a finding that is a real defect in the phase pull request it belongs to, then rebase the stack with `gh stack rebase`; CI runs again.
-If the fix would change what the plan says, run `/jqpp-revise` instead.
-* Answer a finding that is not a defect with a reply on its comment, saying why.
-* A fix made for a finding needs no second AI review, so the review cannot loop.
-A phase pull request reworked after `/jqpp-revise` gets a new one.
-
 Consequences worth knowing.
 
 * A change lives on its branches until it is finished, so keep changes small enough to finish.
@@ -259,6 +241,26 @@ The issue number, if there is one, goes in the description of the plan pull requ
 Git cannot hold both `change/<change-id>` and `change/<change-id>/plan`, so never create a branch named after the change ID alone.
 
 A single pull request outside a stack uses `<type>/<slug>-<issue>`, for example `fix/yq-underscore-67`.
+
+=== AI Review
+
+An *AI review* is a review of a pull request by an AI agent, made before people are asked to review it: before its stack is marked ready, or before a pull request from `/jqpp-fix` is merged.
+It looks for defects in the code and tests, so that the people who review it can spend their attention where judgement is needed: the concepts documentation, the requirements, and the archive pull request (see <<What Is Written Where>>).
+It does not replace their review.
+
+In Claude Code, run `/code-review --comment <number>` at its default level; it posts its findings as inline comments on the pull request.
+Another agent uses its own equivalent and posts its findings the same way, so that every finding can be read and answered on GitHub.
+
+* Review each phase pull request, against the branch below it.
+The plan pull request is argued by people under `plan-approved`, and the archive pull request is produced by OpenSpec's archive workflow, so neither gets an AI review.
+* Review a pull request from `/jqpp-fix` too, against `main`.
+Merge it only once each of its findings is fixed or answered.
+* Start once CI passed on the stack, or on the pull request from `/jqpp-fix`, so that the review does not repeat what CI reports.
+* Fix a finding that is a real defect in the pull request it belongs to; CI runs again.
+In a stack, rebase it afterwards with `gh stack rebase`, and if the fix would change what the plan says, run `/jqpp-revise` instead.
+* Answer a finding that is not a defect with a reply on its comment, saying why.
+* A fix made for a finding needs no second AI review, so the review cannot loop.
+A phase pull request reworked after `/jqpp-revise` gets a new one, and so does a pull request from `/jqpp-fix` that is reworked for reasons other than a finding.
 
 === Continuous Integration
 
@@ -345,6 +347,7 @@ Then closes the issue with a pointer to the specification.
 
 | `/jqpp-fix`
 | Runs `tools/bin/precheck`, creates a `<type>/<slug>-<issue>` branch from `main`, checks that the fix comes with a regression test, and opens one pull request.
+Once CI passes on it, runs the AI review (see <<AI Review>>).
 |===
 
 Skill names use the `jqpp-` prefix because a skill name may contain only lowercase letters, digits, and hyphens.
