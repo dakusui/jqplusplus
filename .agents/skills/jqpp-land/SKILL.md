@@ -22,8 +22,11 @@ Marking the stack ready is not part of landing: it happens as soon as the stack 
    - The plan pull request carries `plan-approved`.
    - If the stack has an OpenSpec change (`openspec/changes/<change-id>/` exists on the plan branch), its top pull request is the archive pull request on `change/<change-id>/archive`. If that is missing, suggest `/jqpp-implement`, which archives the change after its last phase, and stop.
    - CI passed on every pull request of the stack (`gh pr checks <number>`).
+   - The stack is converged, as the `jqpp-converge` skill defines it: every review comment is fixed or answered, and an AI review record names the current head commit of each phase pull request.
 
-   If not, say what is missing, mark every pull request of the stack as a draft again (`gh pr ready --undo <number>`), and stop.
+   If not, say what is missing, mark every pull request of the stack as a draft again (`gh pr ready --undo <number>`), and stop. If the only thing missing is that a new review comment is unanswered, keep the stack marked ready instead, and suggest `/jqpp-converge`.
+
+   Then check that no pull request of the stack has an unresolved review thread that a person started (any thread that no AI review record lists; see the `jqpp-converge` skill for the query). Such a thread blocks landing even when it has an answer. If there is one, list them with their URLs, say that only their authors can resolve them, and stop; do not mark the stack as drafts for this.
 
 5. **Ask.** Show the user the stack (`gh stack view`), the pull request it will be merged up to, and whether GitHub reports it mergeable, and ask for confirmation. On anything but a clear yes, stop and report what the user wants changed.
 
