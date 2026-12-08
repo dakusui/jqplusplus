@@ -137,7 +137,9 @@ func TestLoadAndResolveInheritances_ExtendsLocalNodeInParent(t *testing.T) {
 	}
 }
 
-func TestLoadAndResolveInheritances_InternalExtendsLocalNodeInParent(t *testing.T) {
+// A file pulled in at a nested node adds nothing to the scope, so a name
+// written inside that node cannot find its local nodes.
+func TestLoadAndResolveInheritances_InternalExtendsLocalNodeInParent_ThenFail(t *testing.T) {
 	dir := t.TempDir()
 	_ = testutil.WriteTempJSON(t, dir, "parent.json", `
 {
@@ -161,18 +163,11 @@ func TestLoadAndResolveInheritances_InternalExtendsLocalNodeInParent(t *testing.
   }
 }`)
 	result, err := LoadAndResolveInheritances(filepath.Dir(child), filepath.Base(child), []string{})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err == nil {
+		t.Fatalf("expected error was not raised: %v", result)
 	}
-	expected := map[string]any{
-		"i": map[string]any{
-			"Y": map[string]any{
-				"x": "valueInX",
-			},
-		},
-	}
-	if !reflect.DeepEqual(result.Obj, expected) {
-		t.Errorf("expected %v, got %v", expected, result)
+	if !strings.Contains(err.Error(), `file not found: "X"`) {
+		t.Errorf("unexpected error: %v", err)
 	}
 }
 

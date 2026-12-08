@@ -1,0 +1,13 @@
+{
+  "$local": {
+    "db": {
+      "host": "a-db",
+      "port": 5432
+    }
+  },
+  "conn": {
+    "$extends": [
+      "db"
+    ]
+  }
+}

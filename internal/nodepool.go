@@ -1,160 +1,83 @@
 package internal
 
 import (
-	"log/slog"
 	"path/filepath"
 )
 
-type NodePool interface {
-	ReadNodeEntryValue(baseDir, filename string, compilerOptions []*JqModule) (*NodeEntryValue, error)
-	IsVisited(absPath string) bool
-	VisitedFiles(absPath string) []string
-	MarkVisited(absPath string)
-	SearchPaths() []string
-	SessionDirectory() string
-
-	// Enter adds a localNodeDirectory to the localNodeSearchPaths stack
-	// of the NodePool. This method can be used to manage the context
-	// of a node, where nodes are processed in a nested structure.
-	// If "" is passed as localNodeDirectory, this method will do nothing.
-	//
-	// Parameters:
-	// - localNodeDirectory: The directory path to be added to the search paths.
-	//
-	// Output:
-	// - This function outputs the added localNodeDirectory to stderr for debugging purposes.
-	//
-	// Example usage:
-	//   pool.Enter("/path/to/localNodeDir")
-	//
-	// Note: Ensure that for every call to Enter, a corresponding call
-	// to Leave is made to maintain the correct stack structure.
-	Enter(localNodeDirectory string)
-
-	// Leave removes the specified localNodeDirectory from the localNodeSearchPaths stack of the NodePool.
-	// If "" is passed as localNodeDirectory, this method will do nothing.
-	Leave(localNodeDirectory string)
-	LocalNodeDirectory() string
-}
-
-type NodePoolImpl struct {
-	baseDir              string
-	sessionDirectory     string
-	localNodeSearchPaths []string
-	// Paths from which files to be inherited are searched for.
+// NodePool is the state shared by every inheritance resolution within one
+// jq++ invocation: the cache of resolved files, the chain of files and local
+// nodes being resolved, and the search paths for files.
+type NodePool struct {
+	// baseDir is the directory of the file that is run; files are also
+	// searched for there.
+	baseDir string
+	// baseSearchPaths are the JF_PATH entries.
 	baseSearchPaths []string
-	// cache holds the mapping of NodeEntryKey to NodeEntryValue, providing
-	// a mechanism for caching node entries that have been processed. This
-	// ensures that previously resolved entries can be retrieved efficiently
-	// without redundant operations.
-	cache   map[NodeEntryKey]NodeEntryValue
-	visited map[string]int
+	// cache maps a file, the context it is pulled into, and how it is pulled
+	// in, to its resolution.
+	cache map[nodeCacheKey]*resolvedFile
+	// chain holds the files and local nodes being resolved, outermost first.
+	chain    []chainEntry
+	contexts contextInterner
 }
 
-func NewNodePoolWithBaseSearchPaths(baseDir, sessionDirectory string, searchPaths []string) *NodePoolImpl {
-	return &NodePoolImpl{
-		baseDir:              baseDir,
-		sessionDirectory:     sessionDirectory,
-		localNodeSearchPaths: []string{},
-		baseSearchPaths:      searchPaths,
-		cache:                map[NodeEntryKey]NodeEntryValue{},
-		visited:              map[string]int{},
+type nodeCacheKey struct {
+	absPath string
+	lookup  string
+	kind    InheritType
+}
+
+type chainEntry struct {
+	key   string
+	label string
+}
+
+// resolvedFile is a file with its inheritances resolved, together with its
+// scope: the local nodes it defines or inherits.
+type resolvedFile struct {
+	obj     map[string]any
+	modules []*JqModule
+	scope   map[string]any
+}
+
+func NewNodePool(baseDir string, searchPaths []string) *NodePool {
+	return &NodePool{
+		baseDir:         baseDir,
+		baseSearchPaths: searchPaths,
+		cache:           map[nodeCacheKey]*resolvedFile{},
+		contexts:        contextInterner{ids: map[string]string{}},
 	}
 }
 
-func (p *NodePoolImpl) ReadNodeEntryValue(baseDir_, filename_ string, compilerOptions []*JqModule) (*NodeEntryValue, error) {
-	normalizedBaseDir := baseDir_
-	normalizedFilename := filepath.Clean(filename_)
-
-	// Keep absolute paths stable by splitting them into (baseDir, filename).
-	// For relative paths (including "relative/X.json"), keep the relative
-	// directory part in normalizedFilename so ResolveFilePath can search it
-	// under each JF_PATH entry.
-	if filepath.IsAbs(normalizedFilename) {
-		normalizedBaseDir = filepath.Dir(normalizedFilename)
-		normalizedFilename = filepath.Base(normalizedFilename)
-	}
-
-	slog.Debug("NodePoolImpl:ReadingNodeEntry", "filename", normalizedFilename)
-	nodeEntryKey := NodeEntryKey{filename: normalizedFilename, baseDir: normalizedBaseDir}
-	ret, ok := p.cache[nodeEntryKey]
-	if !ok {
-		slog.Debug("NodePoolImpl:CacheMiss", "filename", normalizedFilename)
-		previous := len(p.SessionDirectory())
-		nodeEntryValue, err := LoadAndResolveInheritancesRecursively(normalizedBaseDir, normalizedFilename, p)
-		if err != nil {
-			return nil, err
-		}
-		for i := len(p.SearchPaths()); i > previous; {
-			p.Leave(p.LocalNodeDirectory())
-		}
-		p.cache[nodeEntryKey] = *nodeEntryValue
-		ret = *nodeEntryValue
-	}
-	ret.CompilerOptions = append(compilerOptions, ret.CompilerOptions...)
-	slog.Debug("NodePoolImpl:ReadNodeEntry", "filename", normalizedFilename)
-	return &ret, nil
-}
-
-func (p *NodePoolImpl) IsVisited(absPath string) bool {
-	if _, ok := p.visited[absPath]; ok {
-		return true
-	}
-	return false
-}
-
-func (p *NodePoolImpl) VisitedFiles(absPath string) []string {
-	visited := p.visited
-	return extractVisitedLoop(visited, absPath)
-}
-
-func (p *NodePoolImpl) MarkVisited(absPath string) {
-	p.visited[absPath] = len(p.visited)
-}
-
-func (p *NodePoolImpl) Enter(localNodeDirectory string) {
-	if localNodeDirectory == "" {
-		slog.Debug("ENTERED", "localNodeSearchPaths", p.localNodeSearchPaths)
-		return
-	}
-	p.localNodeSearchPaths = append([]string{localNodeDirectory}, p.localNodeSearchPaths...)
-	slog.Debug("ENTERED", "localNodeSearchPaths", p.localNodeSearchPaths)
-}
-
-func (p *NodePoolImpl) Leave(localNodeDirectory string) {
-	if localNodeDirectory == "" {
-		slog.Debug("LEFT", "localNodeSearchPaths", p.localNodeSearchPaths)
-		return
-	}
-	if localNodeDirectory != p.localNodeSearchPaths[0] {
-		panic("Unexpected leave")
-	}
-	p.localNodeSearchPaths = p.localNodeSearchPaths[1:]
-	slog.Debug("LEFT", "localNodeSearchPaths", p.localNodeSearchPaths)
-}
-
-func (p *NodePoolImpl) LocalNodeDirectory() string {
-	if len(p.localNodeSearchPaths) == 0 {
-		slog.Debug("No local node directory")
-		return ""
-	}
-	return p.localNodeSearchPaths[0]
-}
-
-func (p *NodePoolImpl) SessionDirectory() string {
-	return p.sessionDirectory
-}
-
-func (p *NodePoolImpl) SearchPaths() []string {
-	paths := make([]string, 0, 1+len(p.localNodeSearchPaths)+len(p.baseSearchPaths))
-
+// SearchPaths returns the directories in which a file name is searched for
+// after the directory of the file that names it.
+func (p *NodePool) SearchPaths() []string {
+	paths := make([]string, 0, 1+len(p.baseSearchPaths))
 	if p.baseDir != "" {
 		paths = append(paths, p.baseDir)
 	}
-	paths = append(paths, p.localNodeSearchPaths...)
 	paths = append(paths, p.baseSearchPaths...)
-
 	return Filter(paths, func(p string) bool { return p != "" })
+}
+
+// enter pushes key onto the chain, or returns the chain from the earlier
+// occurrence of key when key is already being resolved.
+func (p *NodePool) enter(key, label string) []string {
+	for i, e := range p.chain {
+		if e.key == key {
+			loop := make([]string, 0, len(p.chain)-i+1)
+			for _, e := range p.chain[i:] {
+				loop = append(loop, e.label)
+			}
+			return append(loop, label)
+		}
+	}
+	p.chain = append(p.chain, chainEntry{key: key, label: label})
+	return nil
+}
+
+func (p *NodePool) leave() {
+	p.chain = p.chain[:len(p.chain)-1]
 }
 
 type NodeEntryKey struct {
@@ -162,13 +85,8 @@ type NodeEntryKey struct {
 	baseDir  string
 }
 
-// NodeEntryValue represents the value corresponding to a NodeEntryKey in the NodePool cache.
-// It encapsulates a map of objects and a list of gojq.CompilerOption used for processing
-// jq queries.
-//
-// Fields:
-// - Obj: A map containing arbitrary data associated with the NodeEntry.
-// - CompilerOptions: A list of options applied when compiling jq queries.
+// NodeEntryValue is a document with its inheritances resolved, and the jq
+// modules its expressions can use.
 type NodeEntryValue struct {
 	Obj             map[string]any
 	CompilerOptions []*JqModule
