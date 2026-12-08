@@ -125,4 +125,5 @@ Key-side expressions register `reflocal` and `reflocalexpr` as functions that fa
 
 - A configuration that used a sibling's local node moves the definition to the common puller, or pulls in the defining file itself.
 - A configuration with a file and a local node of the same name renames one of them.
+- A configuration that used, inside a node, a local node of a file pulled in at that node pulls the file in at the root instead.
 - A nested `$local` that was meant as data is written `raw:$local`.

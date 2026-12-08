@@ -25,6 +25,12 @@ The system SHALL look up a name in `$extends` or `$includes` among the local nod
 - **WHEN** `r.json++` is evaluated
 - **THEN** the result is `{"k": {"v": 1}}`
 
+#### Scenario: A file pulled in at a nested node does not add to the scope
+- **GIVEN** `p.json++` is `{"$local": {"X": {"x": 1}}}`
+- **AND** `r.json++` is `{"i": {"$extends": ["p.json++"], "Y": {"$extends": ["X"]}}}`
+- **WHEN** `r.json++` is evaluated
+- **THEN** it fails with an error saying that `X` is not found
+
 ### Requirement: Siblings do not see each other's local nodes
 
 Files pulled in at the same pulling node are siblings. The system SHALL NOT let a name in a file find a local node that only reaches the puller through a sibling, whatever the order of the siblings.

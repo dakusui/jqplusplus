@@ -6,6 +6,7 @@ JSON++ has no way to hold an auxiliary value: data needed while evaluating expre
 
 - Names in `$extends` and `$includes` find local nodes by Pull-chain scope (Principle 6 in `tools/etc/docs/concepts/design-principles.adoc`): a file sees the local nodes it defines, the ones it inherits, and the ones the files that pulled it in can see, but never the local nodes of its siblings. This fixes #141.
 - **BREAKING** A file no longer sees a local node that only a sibling defines, even when the sibling is loaded first.
+- **BREAKING** Only files pulled in at the root of a file add to its scope. A local node of a file pulled in at a nested node is no longer visible to names written inside that node; today it is.
 - **BREAKING** A file pulled in from several places is resolved once per context, so the same name in it can find different local nodes from different places. Today the first resolution is reused everywhere.
 - **BREAKING** A local node's own definition and an inherited local node with the same name merge, with the same precedence as content. Today the inherited one wins.
 - **BREAKING** A local node is found before a file with the same name. Today a file next to the file being resolved wins.

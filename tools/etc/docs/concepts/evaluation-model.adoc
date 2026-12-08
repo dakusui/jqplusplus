@@ -148,6 +148,7 @@ Local nodes never appear in the output.
 Which local nodes a name can refer to is decided by link:design-principles.html[Principle 6, Pull-Chain Scope]; this stage is where `jq{plus}{plus}` applies it.
 
 The _scope_ of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.
+A file pulled in at a nested node adds nothing to the scope, so names written inside that node cannot use its local nodes; to use them, pull the file in at the root.
 The _context_ of a file is its scope combined with the context of the puller, and it is what every name written in the file is looked up in: names in `$extends` and `$includes` below the root, and names given to `reflocal` in the file's expressions.
 Names at the root of the file are looked up while its scope is still being built, in the file's own local nodes combined with the puller's context, so they never see what the files pulled in at the root bring.
 
