@@ -1,0 +1,4 @@
+{
+  "$local": {"x": {"v": 1}},
+  "$extends": ["c.json"]
+}

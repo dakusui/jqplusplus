@@ -1,0 +1,4 @@
+{
+  "$extends": ["p.json"],
+  "k": {"$extends": ["x"]}
+}
