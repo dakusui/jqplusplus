@@ -29,8 +29,9 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Approve a plan
 | Add the `plan-approved` label to the plan pull request.
 
-| Implement the next phase
-| `/jqpp-implement` -- adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request and, converges it and marks the stack ready.
+| Implement an approved plan
+| `/jqpp-implement`, or say "do it" -- adds a pull request for each remaining phase, then the archive pull request, converges the stack, and marks it ready.
+`/jqpp-implement one` stops after the next phase.
 
 | Revise an approved plan
 | `/jqpp-revise` -- amends the plan pull request and rebases the phases above it.
@@ -354,8 +355,11 @@ They wrap the OpenSpec skills and `gh stack`, so a contributor names an activity
 
 | `/jqpp-implement`
 | Refuses unless the plan pull request carries `plan-approved`.
-Adds the next phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
-When that phase ticks the last box of `tasks.md`, it also runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, runs `/jqpp-converge` on the stack, and marks the stack ready (see <<Ready to Land>>).
+Implements every remaining phase in turn: for each, adds the phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
+After the phase that ticks the last box of `tasks.md`, it runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, runs `/jqpp-converge` on the stack, and marks the stack ready (see <<Ready to Land>>).
+So once the plan is approved, one run, or just "do it", takes the change to a stack that is ready to land.
+`/jqpp-implement one` stops after the next phase instead.
+It stops early, and reports why, when a phase shows that the plan is wrong (suggesting `/jqpp-revise`), when a failing test or CI cannot be fixed within the phase, or when `/jqpp-converge` reaches its limit of rounds; the stack then stays as drafts.
 
 | `/jqpp-revise`
 | Removes `plan-approved`, marks the stack as drafts again if it was marked ready, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
