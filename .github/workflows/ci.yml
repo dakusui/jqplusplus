@@ -40,7 +40,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # "code" means anything other than documentation and specifications.
+      # "code" means anything other than documentation, specifications and
+      # agent tooling: the skills under .agents/ and .claude/, and
+      # tools/bin/precheck, which contributors run locally and no job runs.
       # On main, and whenever the range cannot be determined, run everything.
       - name: Detect whether anything besides documentation changed
         id: detect
@@ -51,7 +53,7 @@ jobs:
           if [ "${{ github.event_name }}" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          docs_only='(\.(md|adoc)$|^LICENSE$|^openspec/|^tools/etc/docs/)'
+          docs_only='(\.(md|adoc)$|^LICENSE$|^openspec/|^tools/etc/docs/|^\.agents/|^\.claude/|^tools/bin/precheck$)'
           changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" || echo '?')"
           if [ -z "$changed" ] || echo "$changed" | grep -Evq "$docs_only"; then
             echo "code=true" >> "$GITHUB_OUTPUT"

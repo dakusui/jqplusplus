@@ -245,7 +245,7 @@ A single pull request outside a stack uses `<type>/<slug>-<issue>`, for example 
 
 `.github/workflows/ci.yml` runs on every pull request, on every push to `main`, and every Monday on `main`.
 The weekly run catches new vulnerability advisories and new Go releases.
-It always runs to completion; a change that touches only documentation (`*.md`, `*.adoc`, `openspec/`, `tools/etc/docs/`) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.
+It always runs to completion; a change that touches only documentation (`*.md`, `*.adoc`, `openspec/`, `tools/etc/docs/`) or agent tooling (`.agents/`, `.claude/`, `tools/bin/precheck`) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.
 
 * *Detect changes* decides whether the Go jobs are needed.
 * *Lint* checks `gofmt` formatting, runs `go vet`, and fails if `go mod tidy` would change `go.mod` or `go.sum`.
