@@ -1,0 +1,6 @@
+{
+  "$local": {
+    "t": "eval:array:$cur"
+  },
+  "a": "eval:array:reflocal([\"t\"])"
+}

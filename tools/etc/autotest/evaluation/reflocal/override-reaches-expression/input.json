@@ -1,0 +1,10 @@
+{
+  "$extends": [
+    "a.json++"
+  ],
+  "$local": {
+    "db": {
+      "host": "r-db"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+ERROR
+reflocal cannot be used in a key

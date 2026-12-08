@@ -1,0 +1,9 @@
+{
+  "$local": {
+    "n": "eval:number:1 + 1"
+  },
+  "a": "eval:number:reflocal([\"n\"])",
+  "b": {
+    "c": "eval:number:reflocal(\".n\")"
+  }
+}

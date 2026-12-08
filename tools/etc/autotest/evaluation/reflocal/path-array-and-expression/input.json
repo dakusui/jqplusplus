@@ -1,0 +1,11 @@
+{
+  "$local": {
+    "db": {
+      "host": "h",
+      "port": 5432
+    }
+  },
+  "a": "eval:string:reflocal([\"db\", \"host\"])",
+  "b": "eval:number:reflocal(\".db.port\")",
+  "c": "eval:object:reflocalexpr(\".db\")"
+}
