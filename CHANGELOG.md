@@ -12,11 +12,20 @@
 - **BREAKING** The result of an `eval:` expression is final at every depth: strings in it that start with `eval:` or `raw:` are no longer evaluated again.
   This also applies to expressions built in jq and to content read with `readfile`.
 - References return copies, so two positions never share one object.
+- **BREAKING** Local nodes are scoped by Pull-chain scope (Principle 6 in the design principles), so the local node a name in `$extends` or `$includes` finds no longer depends on the order files are loaded ([#141](https://github.com/dakusui/jqplusplus/issues/141)):
+  - A file no longer sees a local node that only a sibling, a file pulled in at the same node, defines.
+  - A file pulled in from several places is resolved once for each context, so the same name in it can find different local nodes from different places.
+  - A local node and an inherited local node with the same name merge, as content does, instead of the inherited one winning.
+  - A local node is found before a file with the same name.
+  - A file pulled in at a nested node no longer makes its local nodes visible to names written inside that node; pull it in at the root instead.
+- **BREAKING** `$local` anywhere but at the root of a file is an error; write `raw:$local` for a literal key.
+- Local nodes are kept in memory instead of being written to a temporary session directory.
 
 ### Fixes
 
 - The remainder of a `raw:` value is final, so `raw:eval:...` now yields the literal string `eval:...` instead of failing.
 - Circular references are reported with the chain of positions involved, for example `.a -> .b -> .a`.
+- A local node that names itself in its own `$extends` or `$includes` is reported as a circular inheritance.
 
 ## v0.0.50
 
