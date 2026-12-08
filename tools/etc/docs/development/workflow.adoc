@@ -30,7 +30,7 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Add the `plan-approved` label to the plan pull request.
 
 | Implement the next phase
-| `/jqpp-implement` -- adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request and, once CI passes, marks the stack ready.
+| `/jqpp-implement` -- adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request and, once CI passes, runs the AI review and marks the stack ready.
 
 | Revise an approved plan
 | `/jqpp-revise` -- amends the plan pull request and rebases the phases above it.
@@ -207,9 +207,10 @@ A stack is *ready to land* when all of the following hold:
 * For a stack with an OpenSpec change, its top pull request is the archive pull request, `change/<change-id>/archive`.
 For a stack without one, the user has said that its last pull request is finished.
 * CI passed on every pull request of the stack (`gh pr checks <number>`).
+* Every phase pull request has had an AI review, and each of its findings is fixed or answered (see <<AI Review>>).
 
 Whoever first notices that a stack is ready to land marks every pull request of it ready for review with `gh pr ready <number>`, without waiting to be asked.
-Typical moments are CI finishing on the archive pull request, `plan-approved` being added again to a finished stack, and CI passing again after a fix.
+Typical moments are the AI review being settled after CI finished on the archive pull request, `plan-approved` being added again to a finished stack, and CI passing again after a fix.
 Marking the stack ready is a separate step from landing it: it tells reviewers that the stack is complete, and lets GitHub report whether it is mergeable.
 `/jqpp-land` merges only a stack that is marked ready.
 A pull request that is marked ready could be merged on its own; never do that, but land the whole stack with `/jqpp-land`.
@@ -218,6 +219,24 @@ When a stack that was marked ready stops being ready to land, mark every pull re
 This happens when `/jqpp-revise` withdraws `plan-approved`, when a phase is reworked, or when CI fails.
 
 A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.
+
+==== AI Review
+
+An *AI review* is a review of a phase pull request by an AI agent, made before the stack is marked ready.
+It looks for defects in the code and tests, so that the people who review the stack before landing can spend their attention where judgement is needed: the concepts documentation, the requirements, and the archive pull request (see <<What Is Written Where>>).
+It does not replace their review.
+
+In Claude Code, run `/code-review --comment <number>` at its default level; it posts its findings as inline comments on the pull request.
+Another agent uses its own equivalent and posts its findings the same way, so that every finding can be read and answered on GitHub.
+
+* Review each phase pull request, against the branch below it.
+The plan pull request is argued by people under `plan-approved`, and the archive pull request is produced by OpenSpec's archive workflow, so neither gets an AI review.
+* Start once CI passed on the stack, so that the review does not repeat what CI reports.
+* Fix a finding that is a real defect in the phase pull request it belongs to, then rebase the stack with `gh stack rebase`; CI runs again.
+If the fix would change what the plan says, run `/jqpp-revise` instead.
+* Answer a finding that is not a defect with a reply on its comment, saying why.
+* A fix made for a finding needs no second AI review, so the review cannot loop.
+A phase pull request reworked after `/jqpp-revise` gets a new one.
 
 Consequences worth knowing.
 
@@ -308,7 +327,7 @@ They wrap the OpenSpec skills and `gh stack`, so a contributor names an activity
 | `/jqpp-implement`
 | Refuses unless the plan pull request carries `plan-approved`.
 Adds the next phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
-When that phase ticks the last box of `tasks.md`, it also runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, and, once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
+When that phase ticks the last box of `tasks.md`, it also runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, and, once CI passes on the stack, runs the AI review and marks the stack ready (see <<Ready to Land>>).
 
 | `/jqpp-revise`
 | Removes `plan-approved`, marks the stack as drafts again if it was marked ready, amends the plan pull request with OpenSpec's update workflow, and rebases the phases above it with `gh stack rebase`.
@@ -317,7 +336,7 @@ When that phase ticks the last box of `tasks.md`, it also runs the archive step 
 | The archive step that `/jqpp-implement` runs after the last phase, also available on its own.
 Refuses unless every task is done.
 Archives the change on the archive branch, adding it if it is missing, and opens or updates the archive pull request as a draft.
-Once CI passes on the stack, marks the stack ready (see <<Ready to Land>>).
+Once CI passes on the stack, runs the AI review and marks the stack ready (see <<Ready to Land>>).
 Run it by hand to archive again after `/jqpp-revise` has changed a delta that was already archived.
 
 | `/jqpp-land`
