@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Features
+
+- New builtins `reflocal` and `reflocalexpr` read the value of a local node from a value-side expression, so local nodes can hold auxiliary values that never reach the output ([#108](https://github.com/dakusui/jqplusplus/issues/108)).
+  The name is looked up in the context of the file in which the expression is written, the value is evaluated once for each context, and a local node's expressions cannot use `$cur`, `$curexpr`, `parent`, or `reftag`.
+
 ### Compatibility
 
 - **BREAKING** Value-side evaluation is now on demand: each position is evaluated the first time its value is needed, and the result is remembered, so results no longer depend on the order of fields or of evaluation passes ([#128](https://github.com/dakusui/jqplusplus/issues/128)).

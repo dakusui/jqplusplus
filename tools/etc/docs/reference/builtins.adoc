@@ -203,6 +203,50 @@ include::../examples/builtins/reftag/input.json[]
 }
 ----
 
+==== reflocal
+
+*Signature:* `reflocal(path_array)` or `reflocal(path_expression_string)`
+
+Returns the value of a local node, an entry of the `$local` object at the root of a file.
+The first element of the path, or the first segment of the path expression, is the name of the local node; the rest of the path selects a value inside it.
+With a string, `reflocal` is the same as `reflocalexpr`.
+
+Local nodes never appear in the output, so they hold _auxiliary values_: data that expressions need but downstream tools must not see.
+
+The name is looked up in the context of the file in which the expression is written, as link:../concepts/design-principles.html[Principle 6, Pull-Chain Scope] defines.
+A file that pulls in another file through `$extends` can therefore override a local node that the other file's expressions use.
+A function in a jq module uses the context of the expression that calls it.
+
+The value of a local node is evaluated once for each context, and the result is final and copied, like the result of `ref`.
+A local node has no position, so its expressions cannot use `$cur`, `$curexpr`, `parent`, or `reftag`; `parentof` with an explicit path and `ref` with a path from the root can be used.
+A name or path that is not found is an error, which `try ... catch` can turn into a default; a value of `null` is found.
+`reflocal` cannot be used in a key.
+
+*Example:* `examples/builtins/reflocal/input.json`
+
+[source,json]
+----
+include::../examples/builtins/reflocal/input.json[]
+----
+
+*Result:* the values are computed from the local node `db`, which does not appear in the output:
+
+[source,json]
+----
+{
+  "pool": {
+    "port": 5432
+  },
+  "url": "postgres://db.example.com:5432"
+}
+----
+
+==== reflocalexpr
+
+*Signature:* `reflocalexpr(path_expression_string)`
+
+Like `reflocal`, but takes only a path expression string (e.g. `".db.host"`), whose first segment is the name of the local node.
+
 ==== Reusing a structure
 
 A reference returns a value; it does not reuse the expressions of its target.

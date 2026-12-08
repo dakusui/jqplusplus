@@ -291,6 +291,8 @@ A local node whose value is a string is read as a file with that name would be, 
 The `$local` key itself is removed from the output.
 `$local` anywhere but at the root of a file is an error; write `raw:$local` for a literal key.
 
+An expression reads the value of a local node with link:builtins.html[`reflocal`], so a local node can hold an auxiliary value that expressions use but the output never contains.
+
 *Scope*
 
 A name is looked up in the _context_ of the file in which it is written, as link:../concepts/design-principles.html[Principle 6, Pull-Chain Scope] defines:

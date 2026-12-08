@@ -78,7 +78,7 @@ A local node read by `reflocal` has no position in the document. The system SHAL
 The system SHALL report an error when the name, or the rest of the path, given to `reflocal` or `reflocalexpr` is not found. A local node or member whose value is `null` SHALL be found. The error SHALL be catchable with jq's `try ... catch`.
 
 #### Scenario: A default for a missing local node
-- **GIVEN** `r.json++` is `{"$local": {"z": null}, "p": "eval:number:try reflocal([\"port\"]) catch 8000", "q": "eval:boolean:reflocal([\"z\"]) == null"}`
+- **GIVEN** `r.json++` is `{"$local": {"z": null}, "p": "eval:number:try reflocal([\"port\"]) catch 8000", "q": "eval:bool:reflocal([\"z\"]) == null"}`
 - **WHEN** `r.json++` is evaluated
 - **THEN** the result is `{"p": 8000, "q": true}`
 
