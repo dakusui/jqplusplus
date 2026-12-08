@@ -2,6 +2,7 @@ package internal
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -219,12 +220,16 @@ func CreateRefLocalExprFunc(evaluator *Evaluator, ctx *Context, expression strin
 	}
 }
 
+// errRefLocalInKey is returned by reflocal and reflocalexpr in a key-side
+// expression.
+var errRefLocalInKey = errors.New("reflocal cannot be used in a key")
+
 // CreateKeySideRefLocalFuncs returns descriptors for "reflocal" and
 // "reflocalexpr" that fail, because key-side expressions cannot read local
 // nodes.
 func CreateKeySideRefLocalFuncs() [][4]any {
 	f := func(any, []any) any {
-		return fmt.Errorf("reflocal cannot be used in a key")
+		return errRefLocalInKey
 	}
 	return [][4]any{{"reflocal", 1, 1, f}, {"reflocalexpr", 1, 1, f}}
 }

@@ -202,10 +202,6 @@ func (e *Evaluator) evaluateLocalString(str string, ctx *Context, name string) (
 			return fmt.Errorf("%s: %s cannot be used in it", errNoPosition, fname)
 		}
 	}
-	baseDir := e.baseDir
-	if ctx != nil && ctx.baseDir != "" {
-		baseDir = ctx.baseDir
-	}
 	spec := FromSpec(&e.invocationSpec).
 		AddFunction(CreateToPathArrayFunc()).
 		AddFunction(CreateToPathExprFunc()).
@@ -216,7 +212,7 @@ func (e *Evaluator) evaluateLocalString(str string, ctx *Context, name string) (
 		AddFunction(noPosition("reftag", 1, 1)).
 		AddFunction(CreateRefLocalFunc(e, ctx, str)).
 		AddFunction(CreateRefLocalExprFunc(e, ctx, str)).
-		AddFunction(CreateReadFileFunc(e.source, nil, str, baseDir, e.searchPaths)).
+		AddFunction(CreateReadFileFunc(e.source, nil, str, e.baseDir, e.searchPaths)).
 		Build()
 	ret, err := EvaluateExpression(e.input, expr, []JSONType{expectedType}, *spec)
 	if err != nil {

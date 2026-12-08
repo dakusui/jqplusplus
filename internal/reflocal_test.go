@@ -168,6 +168,28 @@ func TestRefLocal_KeySideIsAnError(t *testing.T) {
 	}
 }
 
+func TestRefLocal_ReadfileUsesTheDirectoryOfTheFileThatIsRun(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{filepath.Join(dir, "d.json"): `"top"`, filepath.Join(sub, "d.json"): `"sub"`} {
+		if err := writeFile(path, content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testutil.WriteTempJSON(t, sub, "p.json", `{"$local": {"t": "eval:string:readfile(\"d.json\")"}, "v": "eval:string:readfile(\"d.json\")", "w": "eval:string:reflocal([\"t\"])"}`)
+	testutil.WriteTempJSON(t, dir, "r.json", `{"$extends": ["sub/p.json"]}`)
+	got, err := runFile(t, dir, "r.json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["v"] != got["w"] {
+		t.Errorf("readfile in a local node and at a position read different files: %v", got)
+	}
+}
+
 func writeFile(path, content string) error {
 	return os.WriteFile(path, []byte(content), 0o644)
 }

@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -214,7 +215,7 @@ func ProcessKeySide(obj_ map[string]any, ttl int, invocationSpec InvocationSpec,
 			}
 			v, err := EvaluateExpression(input, expr, []JSONType{String, Array}, *builder.Build())
 			if err != nil {
-				if strings.Contains(err.Error(), "reflocal cannot be used in a key") {
+				if errors.Is(err, errRefLocalInKey) {
 					return nil, fmt.Errorf("%v: in key: %v at: %v", err, str, toPathExpression(p[0:len(p)-1]))
 				}
 				panic(fmt.Sprintf("Failed to evaluate jq expression: %v", err))
