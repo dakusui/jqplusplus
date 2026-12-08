@@ -21,7 +21,7 @@ Not part of this change:
 
 - `reflocal` in key-side expressions, which stays an error until key-side evaluation is on demand.
 - A string argument for `ref` that dispatches to `refexpr`, which is a separate change.
-- The `yq++` removal of `_`-prefixed keys, which #108 also describes and which is tracked separately.
+- The `yq++` removal of `_`-prefixed keys, which #108 also describes and which is tracked as #146.
 - #127, only one jq module per document.
 
 ## Capabilities
@@ -41,4 +41,4 @@ None.
 - `internal/evaluator.go`, `internal/builtins.go`: the new builtins, and carrying each expression's context into evaluation.
 - Autotest cases under `tools/etc/autotest/inheritance/local-nodes/` and elsewhere that rely on load order, sibling visibility, or nested `$local`; new cases for every scenario in the deltas.
 - Documentation: design principles, evaluation model, terminology (in this plan), and the syntax reference, builtins reference, and changelog (in the phases).
-- Answers #108 together with the separate `yq++` change; fixes #141.
+- Answers #108 together with the `yq++` fix for #146; fixes #141.
