@@ -70,7 +70,7 @@ Resolve a thread with `gh api graphql -f query='mutation{resolveReviewThread(inp
    6. **Ask people to review again.** For each person whose comment led to a fix, `gh pr edit <number> --add-reviewer <login>`. GitHub does not let a pull request's author be a requested reviewer; skip them, since your reply already notifies them.
    7. **Next round or stop.** If this round handled any comment, start another round. Otherwise the run has converged: nothing was left to handle. A round after one that pushed no commit requests no AI review, since nothing changed, so it ends at once unless a person commented in the meantime.
 
-4. **When the limit is reached.** After the third round, if it still handled a comment, stop anyway: the stack is not converged. Report what the last AI review found, so that the user can decide whether to run `/jqpp-converge` again.
+4. **When the limit is reached.** If the third round pushed a commit, stop anyway: the stack is not converged, since that commit has had no AI review. If it only answered comments, nothing is left to handle, and the run has converged. Report what the last AI review found, so that the user can decide whether to run `/jqpp-converge` again.
 
 5. **Mark the stack ready if it now is.** For a stack, check the conditions of "Ready to Land" on the workflow page. If they all hold, mark every pull request of the stack ready for review (`gh pr ready <number>`), unless it already is. If they do not hold and the stack was marked ready, leave it marked ready only when the reason is a new review comment that this run handled; otherwise mark it as drafts again (`gh pr ready --undo <number>`).
 
