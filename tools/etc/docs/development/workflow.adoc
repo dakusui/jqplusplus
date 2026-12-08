@@ -42,7 +42,7 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | `gh pr ready <number>` for every pull request of the stack, as soon as it is ready to land (see <<Ready to Land>>).
 
 | Land a stack
-| `/jqpp-land` -- merges the whole stack once it is marked ready.
+| `/jqpp-land` -- merges the whole stack once it is marked ready and every thread that a person started is resolved.
 
 | Handle review comments, from people or from an AI review
 | `/jqpp-converge` -- fixes or answers them, round by round (see <<Converging Reviews>>).
@@ -220,7 +220,7 @@ A pull request that is marked ready could be merged on its own; never do that, b
 
 When a stack that was marked ready stops being ready to land, mark every pull request of it as a draft again with `gh pr ready --undo <number>`.
 This happens when `/jqpp-revise` withdraws `plan-approved`, when a phase is reworked, or when CI fails.
-A new review comment on a stack that is marked ready does not make it a draft again: run `/jqpp-converge`, and land only once it is converged again.
+A new review comment on a stack that is marked ready does not make it a draft again: run `/jqpp-converge`, and land only once it is converged again and no thread that a person started is left unresolved.
 
 A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.
 
@@ -281,6 +281,10 @@ It stops when a round finds nothing to handle, or after three rounds.
 The limit keeps an AI review that finds something new every time from looping; when it is reached, `/jqpp-converge` reports what is left, and the stack is not converged.
 `/jqpp-converge` does not wait for people: a person reviews again at their own pace, and their new comments are handled the next time it runs.
 
+Being converged is not enough to land.
+A thread that a person started blocks landing until that person resolves it, even when it has an answer: an answer is the agent's view, and only the person can say that it settles their comment.
+So `/jqpp-land` refuses while any pull request of the stack has such a thread unresolved, and a pull request from `/jqpp-fix` is merged only once none is left on it.
+
 === Continuous Integration
 
 `.github/workflows/ci.yml` runs on every pull request, on every push to `main`, and every Monday on `main`.
@@ -312,6 +316,9 @@ Configure a branch protection rule (or ruleset) for `main` that requires these s
 Require the summary rather than the individual jobs: the test matrix produces one check per combination, and a required check that no longer exists blocks every pull request.
 
 Also require branches to be up to date before merging, so the checks ran against the code that will land.
+
+Also require conversation resolution before merging, so that GitHub itself refuses a merge while a review thread is unresolved (see <<Converging Reviews>>).
+This holds for threads of the AI review too, which `/jqpp-converge` resolves once it has fixed or answered them.
 
 === Releases
 
@@ -361,7 +368,7 @@ Then runs `/jqpp-converge` on the stack and marks it ready (see <<Ready to Land>
 Run it by hand to archive again after `/jqpp-revise` has changed a delta that was already archived.
 
 | `/jqpp-land`
-| Refuses unless the stack is marked ready (see <<Ready to Land>>), CI still passes on every pull request of it, and it is still converged; after asking, merges the whole stack with `gh stack merge`.
+| Refuses unless the stack is marked ready (see <<Ready to Land>>), CI still passes on every pull request of it, it is still converged, and no thread that a person started is unresolved; after asking, merges the whole stack with `gh stack merge`.
 Then closes the issue with a pointer to the specification.
 
 | `/jqpp-fix`
