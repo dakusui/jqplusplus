@@ -1,0 +1,6 @@
+{
+  "a b": {"x": "eval:array:topatharray($curexpr)"},
+  "q\"k": {"x": "eval:array:topatharray($curexpr)"},
+  "s\\l": {"x": "eval:array:topatharray($curexpr)"},
+  "a.b[0]": {"x": "eval:array:topatharray($curexpr)"}
+}
