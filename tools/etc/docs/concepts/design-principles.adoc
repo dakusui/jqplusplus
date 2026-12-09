@@ -19,10 +19,6 @@ jq{plus}{plus} recognizes reserved keywords such as `$extends`, `$includes`, and
 Escaping happens only during expression evaluation, so a key written `raw:$local` is still inert text while reserved keywords are recognized, and becomes the literal key `$local` only afterwards.
 A construct that removed a reserved keyword after expression evaluation began could not tell it from a literal produced by `raw:`, and would break this principle.
 
-**YAML output carries the same data:**
-`yq{plus}{plus}`, the YAML front end of `jq{plus}{plus}`, emits as YAML exactly the value that `jq{plus}{plus}` produces, and adds, drops, or renames nothing, so this principle holds for YAML output as well.
-A value that is needed only while expressions are evaluated belongs in a local node (see Principle 6), which never reaches the output, rather than in an ordinary field marked as auxiliary by its name: a name cannot tell such a field from data.
-
 **All JSON{plus}{plus} documents are valid JSON:**
 Moreover, JSON{plus}{plus} documents remain valid JSON, which allows existing parsers and tooling to process them without modification.
 
