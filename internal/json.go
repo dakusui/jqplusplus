@@ -636,15 +636,24 @@ func PathArrayToPathExpression(pathArray []any) (string, error) {
 
 // PathExpressionToPathArray converts a "path expression" string to a "path
 // array". Both "." and "" are the path of the root position, [].
+//
+// It reads every form PathArrayToPathExpression writes: a ".key" segment, an
+// "[index]" segment, and a bracket-quoted key such as ["a b"] or [""], in
+// which a backslash escapes the character after it.
 func PathExpressionToPathArray(pathExpr string) ([]any, error) {
 	result := []any{}
 	var buffer string
-	inBracket := false
-	inQuotes := false
+	inBracket := false // between '[' and ']'
+	inQuotes := false  // between '"' and '"'
+	quotedKey := false // a quoted key was read inside the current bracket
 	escaped := false
 
 	for i, r := range pathExpr {
 		switch {
+		case quotedKey && r != ']':
+			// Only ']' may follow the closing quote of a bracket-quoted key.
+			return nil, fmt.Errorf("expected ']' after a quoted key at position %d: %s", i, pathExpr)
+
 		case escaped:
 			// Handle escaped characters
 			buffer += string(r)
@@ -657,26 +666,37 @@ func PathExpressionToPathArray(pathExpr string) ([]any, error) {
 		case inQuotes:
 			// Inside quoted strings
 			if r == '"' {
-				// End quote
+				// End quote. Inside a bracket the key is appended at ']'.
 				inQuotes = false
-				result = append(result, buffer)
-				buffer = ""
+				if inBracket {
+					quotedKey = true
+				} else {
+					result = append(result, buffer)
+					buffer = ""
+				}
 			} else {
 				buffer += string(r)
 			}
 
 		case inBracket:
 			// Inside brackets
-			if r == ']' {
+			switch {
+			case r == ']':
 				// End of bracket. Convert buffer contents.
 				inBracket = false
-				if num, err := strconv.Atoi(buffer); err == nil {
+				if quotedKey {
+					result = append(result, buffer)
+					quotedKey = false
+				} else if num, err := strconv.Atoi(buffer); err == nil {
 					result = append(result, num)
 				} else {
 					return nil, fmt.Errorf("invalid array index at position %d: %s", i, buffer)
 				}
 				buffer = ""
-			} else {
+			case r == '"' && buffer == "":
+				// Start of a bracket-quoted key
+				inQuotes = true
+			default:
 				buffer += string(r)
 			}
 
@@ -703,6 +723,10 @@ func PathExpressionToPathArray(pathExpr string) ([]any, error) {
 				buffer += string(r)
 			}
 		}
+	}
+
+	if inQuotes || inBracket || escaped {
+		return nil, fmt.Errorf("unterminated path expression: %s", pathExpr)
 	}
 
 	// Add remaining buffer content to result
