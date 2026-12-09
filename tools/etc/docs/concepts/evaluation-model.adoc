@@ -124,13 +124,13 @@ Only the stages that work on keys of the root object depend on its kind:
 
 ----
  stage                            root is an object       root is anything else
- -------------------------------  ----------------------  -----------------------------------
+ -------------------------------  ----------------------  -------------------------------------------------
  2  file-level inheritance        $extends, $includes     nothing to do: no root keys
  3  scope of local nodes          $local                  empty scope: no root keys
- 4  node-level inheritance        nested objects          the same, from the root's elements
- 5  key-side evaluation           keys of every object    the same
- 6  value-side evaluation         from the root position  the same
- 7  output                        the root's value        the same
+ 4  node-level inheritance        objects below the root  objects below the root
+ 5  key-side evaluation           keys of every object    keys of objects below the root; the root has none
+ 6  value-side evaluation         from the root position  from the root position
+ 7  output                        the root's value        the root's value
 ----
 
 A document whose root is not an object therefore has no local nodes and no file-level inheritance, so its names are looked up only as files.
