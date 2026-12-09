@@ -5,9 +5,9 @@
 
 ## 2. The root position is written `.`
 
-- [ ] 2.1 Add autotest cases for each scenario of the requirement "The root position is written `.`" in `specs/expression-evaluation/document-root/spec.md` that does not need a non-object root; verify they fail on the code of phase 1
-- [ ] 2.2 Change `PathArrayToPathExpression` and `PathExpressionToPathArray` as Decision 4 describes, with unit tests for `[]`, `"."`, and `""`; verify `make test` and `tools/bin/autotest` pass
-- [ ] 2.3 Update `topathexpr` and `topatharray` in `tools/etc/docs/reference/builtins.adoc`, and record the **BREAKING** change of `topathexpr([])` in `CHANGELOG.md` with the migration
+- [x] 2.1 Add autotest cases for each scenario of the requirement "The root position is written `.`" in `specs/expression-evaluation/document-root/spec.md` that does not need a non-object root; verify they fail on the code of phase 1
+- [x] 2.2 Change `PathArrayToPathExpression` and `PathExpressionToPathArray` as Decision 4 describes, with unit tests for `[]`, `"."`, and `""`; verify `make test` and `tools/bin/autotest` pass
+- [x] 2.3 Update `topathexpr` and `topatharray` in `tools/etc/docs/reference/builtins.adoc`, and record the **BREAKING** change of `topathexpr([])` in `CHANGELOG.md` with the migration
 
 ## 3. Accept roots of any kind
 

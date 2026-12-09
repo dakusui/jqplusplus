@@ -179,3 +179,43 @@ func TestMergeObjects(t *testing.T) {
 		}
 	})
 }
+
+func TestPathArrayToPathExpression_RootPositionIsDot(t *testing.T) {
+	for _, c := range []struct {
+		path []any
+		want string
+	}{
+		{[]any{}, "."},
+		{nil, "."},
+		{[]any{"a", 0}, ".a[0]"},
+		{[]any{""}, `[""]`},
+		{[]any{"a b"}, `["a b"]`},
+	} {
+		got, err := PathArrayToPathExpression(c.path)
+		if err != nil {
+			t.Fatalf("PathArrayToPathExpression(%v) failed: %v", c.path, err)
+		}
+		if got != c.want {
+			t.Errorf("PathArrayToPathExpression(%v) = %q, want %q", c.path, got, c.want)
+		}
+	}
+}
+
+func TestPathExpressionToPathArray_DotAndEmptyAreTheRootPosition(t *testing.T) {
+	for _, c := range []struct {
+		expr string
+		want []any
+	}{
+		{".", []any{}},
+		{"", []any{}},
+		{".a[0]", []any{"a", 0}},
+	} {
+		got, err := PathExpressionToPathArray(c.expr)
+		if err != nil {
+			t.Fatalf("PathExpressionToPathArray(%q) failed: %v", c.expr, err)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("PathExpressionToPathArray(%q) = %#v, want %#v", c.expr, got, c.want)
+		}
+	}
+}

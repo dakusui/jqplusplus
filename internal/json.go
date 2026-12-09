@@ -539,15 +539,19 @@ const (
 	// Add more policies as needed
 )
 
-// PathArrayToPathExpression converts a "path array" to a "path expression" string.
+// PathArrayToPathExpression converts a "path array" to a "path expression"
+// string. The empty path array, the path of the root position, is ".".
 func PathArrayToPathExpression(pathArray []any) (string, error) {
+	if len(pathArray) == 0 {
+		return ".", nil
+	}
 	var result string
 
 	for _, elem := range pathArray {
 		switch v := elem.(type) {
 		case string:
 			// Handle alphanumeric keys directly, quote and escape non-alphanumerical keys
-			if isAlphanumeric(v) {
+			if v != "" && isAlphanumeric(v) {
 				result += fmt.Sprintf(".%s", v)
 			} else {
 				// Quote keys if they contain special characters
@@ -565,9 +569,10 @@ func PathArrayToPathExpression(pathArray []any) (string, error) {
 	return result, nil
 }
 
-// PathExpressionToPathArray converts a "path expression" string to a "path array".
+// PathExpressionToPathArray converts a "path expression" string to a "path
+// array". Both "." and "" are the path of the root position, [].
 func PathExpressionToPathArray(pathExpr string) ([]any, error) {
-	var result []any
+	result := []any{}
 	var buffer string
 	inBracket := false
 	inQuotes := false

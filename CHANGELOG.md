@@ -9,6 +9,9 @@
 
 ### Compatibility
 
+- **BREAKING** The path of the root position is written `.`: `topathexpr([])` returns `"."` instead of `""`, `topatharray(".")` returns `[]` instead of `null`, and diagnostics name the root as `.` ([#159](https://github.com/dakusui/jqplusplus/issues/159)).
+  An expression that builds a path by appending to `topathexpr(parent)` at a top-level key, such as `topathexpr(parent) + ".b"`, now yields `..b`; build the path as an array and convert it once, as in `topathexpr(parent + ["b"])`.
+  The empty key is now written `[""]`, so it can no longer be mistaken for the root.
 - **BREAKING** Value-side evaluation is now on demand: each position is evaluated the first time its value is needed, and the result is remembered, so results no longer depend on the order of fields or of evaluation passes ([#128](https://github.com/dakusui/jqplusplus/issues/128)).
 - **BREAKING** `ref` and `refexpr` return the value their target has in the output, evaluated at the target's own position, as `reftag` already did.
   Using `ref` to reuse an object as a template, so that its expressions are evaluated where it is referenced, no longer works; use `$extends` or `$includes` instead.
