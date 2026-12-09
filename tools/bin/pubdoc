@@ -4,9 +4,11 @@
 #
 # Workflow:
 #   1. Clone gh-pages branch under docs directory.
-#   2. gendoc is performed (generates docs into docs/).
-#   3. Under docs, newly generated documents are added and committed.
-#   4. Push to remote's gh-pages branch.
+#   2. Remove every file of the clone except .git, so that pages deleted from the
+#      sources, and any file added to gh-pages by hand, are not published any more.
+#   3. gendoc is performed (generates docs into docs/).
+#   4. Under docs, newly generated documents are added and committed.
+#   5. Push to remote's gh-pages branch.
 #
 
 set -eu
@@ -42,7 +44,10 @@ function main() {
     (cd "${_docs_dir}" && git checkout --orphan gh-pages && git rm -rf . 2>/dev/null || true)
   fi
 
-  rm -fr "${_project_root}/docs/*"
+  # Remove every published file, so that a page deleted from the sources is not served any more;
+  # gendoc writes back every page that still exists. Only the clone's .git is kept.
+  message "Removing previously published files..."
+  find "${_docs_dir}" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 
   message "Generating documentation..."
   tools/bin/gendoc
