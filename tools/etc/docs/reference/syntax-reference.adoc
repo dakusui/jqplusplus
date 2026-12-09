@@ -89,6 +89,7 @@ The result of evaluating JSON{plus}{plus} is always ordinary JSON.
 |Downstream tools consume the output exactly as JSON; JSON{plus}{plus} constructs do not survive evaluation unless explicitly escaped with `raw:`.
 |===
 
+[[special-keywords]]
 === Special Keywords
 
 JSON{plus}{plus} uses a small set of reserved keywords to express control semantics during evaluation.
@@ -315,6 +316,7 @@ r.json++   {"$extends": ["a.json++"],
 output of r.json++   {"conn": {"host": "r-db", "port": 5432}}
 ----
 
+[[expression-evaluation]]
 === Expression Evaluation
 
 String values (and string keys) that begin with `eval:` or `raw:` receive special treatment.
