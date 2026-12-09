@@ -245,7 +245,7 @@ func TestPathExpressionToPathArray_ReadsBracketQuotedKeys(t *testing.T) {
 }
 
 func TestPathExpressionToPathArray_RejectsMalformedBrackets(t *testing.T) {
-	for _, expr := range []string{`["a"`, `["a"x]`, `[x]`, `["a`, `[1`} {
+	for _, expr := range []string{`["a"`, `["a"x]`, `["a"\x]`, `["a""b"]`, `[x]`, `["a`, `[1`} {
 		if got, err := PathExpressionToPathArray(expr); err == nil {
 			t.Errorf("PathExpressionToPathArray(%q) = %#v, want an error", expr, got)
 		}

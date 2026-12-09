@@ -576,6 +576,10 @@ func PathExpressionToPathArray(pathExpr string) ([]any, error) {
 
 	for i, r := range pathExpr {
 		switch {
+		case quotedKey && r != ']':
+			// Only ']' may follow the closing quote of a bracket-quoted key.
+			return nil, fmt.Errorf("expected ']' after a quoted key at position %d: %s", i, pathExpr)
+
 		case escaped:
 			// Handle escaped characters
 			buffer += string(r)
@@ -615,8 +619,6 @@ func PathExpressionToPathArray(pathExpr string) ([]any, error) {
 					return nil, fmt.Errorf("invalid array index at position %d: %s", i, buffer)
 				}
 				buffer = ""
-			case quotedKey:
-				return nil, fmt.Errorf("expected ']' after a quoted key at position %d: %s", i, pathExpr)
 			case r == '"' && buffer == "":
 				// Start of a bracket-quoted key
 				inQuotes = true
