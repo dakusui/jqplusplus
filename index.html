@@ -520,7 +520,7 @@ An important property of JSON++ is that it does not restrict the space of config
 The <code>jq++</code> evaluation function maps JSON++ documents to ordinary JSON documents.
 For any valid JSON document <em>J</em>, there exists a JSON++ document <em>X</em> such that jq++(<em>X</em>) = <em>J</em>.
 In other words, the evaluation function is surjective onto JSON.
-This holds at the root as well: the root of a JSON++ document is a <a href="terminology.html">position</a> like any other and may be of any kind, so <em>J</em> need not be an object.
+This holds at the root as well: the root of a JSON++ document is a <a href="concepts/terminology.html">position</a> like any other and may be of any kind, so <em>J</em> need not be an object.
 This property ensures that JSON++ can generate any configuration expected by downstream systems, allowing <code>jq++</code> to be introduced as a pre-processing step without reducing expressiveness.</p>
 </div>
 <div class="paragraph">
@@ -550,7 +550,7 @@ In practice this means that JSON++ concepts naturally extend to JSON-compatible 
 </div>
 <div class="paragraph">
 <p>A surface syntax that carries several values in one input maps onto the JSON data model as several values, not as one.
-A YAML stream of several documents is a sequence of <a href="terminology.html">input documents</a>, each of which is a JSON++ document of its own and is evaluated to its own JSON value.
+A YAML stream of several documents is a sequence of <a href="concepts/terminology.html">input documents</a>, each of which is a JSON++ document of its own and is evaluated to its own JSON value.
 No input document is dropped, and none sees the content of another.</p>
 </div>
 </div>
@@ -710,7 +710,7 @@ Both are decided by how the document is composed, never by the order in which fi
 <div class="sectionbody">
 <div class="paragraph">
 <p>This page describes the internal architecture of <code>jq++</code>, the tool that evaluates JSON++ configurations.
-For the design principles behind JSON++, see the <a href="design-principles.html">Design Principles</a> page.</p>
+For the design principles behind JSON++, see the <a href="concepts/design-principles.html">Design Principles</a> page.</p>
 </div>
 <div class="sect2">
 <h3 id="_evaluation_pipeline">Evaluation Pipeline</h3>
@@ -720,7 +720,7 @@ Each stage reads from the result of the previous one; no stage revisits earlier 
 </div>
 <div class="imageblock">
 <div class="content">
-<img src="diag-ditaa-md5-3e980c7a3a984432e0952b58be6220d5.png" alt="Diagram" width="1290" height="938"/>
+<img src="concepts/diag-ditaa-md5-3e980c7a3a984432e0952b58be6220d5.png" alt="Diagram" width="1290" height="938"/>
 </div>
 </div>
 <div class="paragraph">
@@ -745,7 +745,7 @@ Any <code>eval:</code> expression in a file that includes such a <code>.jq</code
 <p><strong>Input documents</strong></p>
 </div>
 <div class="paragraph">
-<p>An input is split into <a href="terminology.html">input documents</a> before anything else.
+<p>An input is split into <a href="concepts/terminology.html">input documents</a> before anything else.
 A YAML input may hold several documents separated by <code>---</code>; every non-empty one becomes an input document, in order.
 An empty document, such as the one after a trailing <code>---</code> or one holding only comments, is skipped.
 A YAML input with no non-empty document is one input document whose value is an empty object, and an input in any other format is exactly one input document.</p>
@@ -779,7 +779,7 @@ One with no non-empty document contributes an empty object.</p>
 </div>
 <div class="paragraph">
 <p>The root of an input document may be a value of any kind: an object, an array, a string, a number, a boolean, or <code>null</code>.
-The root is a <a href="terminology.html">position</a> like any other, the <em>root position</em>, and a root that is not an object means exactly what the same value means at any other position.
+The root is a <a href="concepts/terminology.html">position</a> like any other, the <em>root position</em>, and a root that is not an object means exactly what the same value means at any other position.
 What each stage does with the root depends on its kind:</p>
 </div>
 <div class="listingblock">
@@ -829,7 +829,7 @@ The result is cached in a <em>node pool</em> so that each file is evaluated at m
 </div>
 <div class="paragraph">
 <p>A file or a local node that is pulled in must have an object root as it is written.
-A merge is defined only between values of the same <a href="terminology.html">kind</a> (<a href="design-principles.html">Principle 4</a>), so pulling a file whose root is an array or an atom into an object is an error that names the file or local node and the kind of its root.
+A merge is defined only between values of the same <a href="concepts/terminology.html">kind</a> (<a href="concepts/design-principles.html">Principle 4</a>), so pulling a file whose root is an array or an atom into an object is an error that names the file or local node and the kind of its root.
 The kind is decided before any expression is evaluated: a file whose root is the string <code>"eval:object:…​"</code> is a string here, not the object it would evaluate to.</p>
 </div>
 <div class="paragraph">
@@ -873,10 +873,10 @@ A marked child array uses <code>$super</code> to splice inherited elements at th
 <div class="paragraph">
 <p>"Recursive" therefore applies only to nested objects and to object pairs created by <code>$super*</code> array composition.
 In jq++ terminology, a child value replacing an inherited value is an <em>override</em>.
-This is the <a href="design-principles.html">same-kind merge principle</a>.</p>
+This is the <a href="concepts/design-principles.html">same-kind merge principle</a>.</p>
 </div>
 <div class="paragraph">
-<p>See the <a href="../reference/syntax-reference.html#_array_composition">Syntax Reference</a> for the marker syntax and its constraints.</p>
+<p>See the <a href="concepts/../reference/syntax-reference.html#_array_composition">Syntax Reference</a> for the marker syntax and its constraints.</p>
 </div>
 <div class="paragraph">
 <p>Given <code>$extends: [A, B]</code>, A is merged over B first, then the current object is merged over that result, giving the priority order: current object → A → B.</p>
@@ -898,7 +898,7 @@ In other words, <code>$includes</code> fragments override everything that <code>
 <p>A <em>local node</em> is an entry of the <code>$local</code> object at the root of a file.
 Local nodes never appear in the output.
 A document whose root is not an object has no <code>$local</code> object, and its scope is empty.
-Which local nodes a name can refer to is decided by <a href="design-principles.html">Principle 6, Pull-Chain Scope</a>; this stage is where <code>jq++</code> applies it.</p>
+Which local nodes a name can refer to is decided by <a href="concepts/design-principles.html">Principle 6, Pull-Chain Scope</a>; this stage is where <code>jq++</code> applies it.</p>
 </div>
 <div class="paragraph">
 <p>The <em>scope</em> of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.
@@ -967,7 +967,7 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 <h4 id="_stage_6_value_side_evaluation">Stage 6 — Value-side evaluation</h4>
 <div class="paragraph">
 <p>All string values in the document that start with <code>eval:</code> or <code>raw:</code> are evaluated, each at its own <em>position</em>, the path at which it appears in the composed document.
-The root of the document is the <a href="terminology.html">root position</a>, whose path array is <code>[]</code> and whose path expression is <code>.</code>; evaluation starts there, whatever the kind of the root.</p>
+The root of the document is the <a href="concepts/terminology.html">root position</a>, whose path array is <code>[]</code> and whose path expression is <code>.</code>; evaluation starts there, whatever the kind of the root.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -1002,7 +1002,7 @@ The expression has access to the builtin variables <code>$cur</code> and <code>$
 </div>
 <div class="paragraph">
 <p>A reference therefore returns the value its target has in the output, computed at the target’s own position, and is the same whenever and from wherever it is made.
-The order of fields in the document and the order in which positions happen to be evaluated cannot change any result; this is the <a href="design-principles.html">order-independent evaluation principle</a>.</p>
+The order of fields in the document and the order in which positions happen to be evaluated cannot change any result; this is the <a href="concepts/design-principles.html">order-independent evaluation principle</a>.</p>
 </div>
 <div class="paragraph">
 <p>The result of an expression is final: it is not scanned for <code>eval:</code> or <code>raw:</code> strings at any depth, so an expression that returns <code>eval:</code> text, or an object built in jq or read with <code>readfile</code> that contains such text, yields that text.
@@ -1069,7 +1069,7 @@ A name is looked up first among the local nodes of the context, which are kept i
 <div class="paragraph">
 <p>This means arrays are <strong>not</strong> merged—a child array replaces the parent array completely.
 Only nested objects receive the recursive treatment.
-This follows the <a href="design-principles.html">same-kind merge principle</a>: merging is defined only between values of the same kind, and every cross-kind combination is an override that replaces the value rather than a merge.</p>
+This follows the <a href="concepts/design-principles.html">same-kind merge principle</a>: merging is defined only between values of the same kind, and every cross-kind combination is an override that replaces the value rather than a merge.</p>
 </div>
 </div>
 </div>
@@ -1315,9 +1315,9 @@ foo_database:
 </div>
 <div class="paragraph">
 <p>A YAML file may hold several documents separated by <code>---</code>, as a Kubernetes bundle of a <code>Deployment</code> and a <code>Service</code> does.
-<code>jq++</code> evaluates each of them as a separate <a href="terminology.html">input document</a> and prints one JSON value per input document, and <code>yq++</code> emits them as a YAML stream of the same number of documents, in the same order.
+<code>jq++</code> evaluates each of them as a separate <a href="concepts/terminology.html">input document</a> and prints one JSON value per input document, and <code>yq++</code> emits them as a YAML stream of the same number of documents, in the same order.
 The same holds for several input files given on the command line.
-A value that is needed only while expressions are evaluated belongs in a <a href="terminology.html">local node</a> (<code>$local</code>), which never reaches the output and is read with <code>reflocal</code>, rather than in an ordinary field marked as auxiliary by its name: a name cannot tell such a field from data.</p>
+A value that is needed only while expressions are evaluated belongs in a <a href="concepts/terminology.html">local node</a> (<code>$local</code>), which never reaches the output and is read with <code>reflocal</code>, rather than in an ordinary field marked as auxiliary by its name: a name cannot tell such a field from data.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1386,7 +1386,7 @@ If you use jq++ for the “structure and value resolution” step and keep JSON 
 </ul>
 </div>
 <div class="paragraph text-right">
-<p><a href="../index.html">top</a></p>
+<p><a href="concepts/../index.html">top</a></p>
 </div>
 </div>
 </div>
@@ -1557,7 +1557,7 @@ The full priority order from highest to lowest is:</p>
 <h3 id="_local_nodes_local">Local Nodes (<code>$local</code>)</h3>
 <div class="paragraph">
 <p><strong>Local nodes</strong> are named values kept out of the output, which other parts of the document can pull in or read.
-Which local nodes a name refers to is defined by <a href="design-principles.html">Principle 6, Pull-Chain Scope</a>.</p>
+Which local nodes a name refers to is defined by <a href="concepts/design-principles.html">Principle 6, Pull-Chain Scope</a>.</p>
 </div>
 <div class="dlist">
 <dl>
@@ -2388,8 +2388,8 @@ Functions are written in plain jq <code>def</code> syntax and placed in a <code>
 That file is then loaded as a <strong>jq module</strong> via <code>$extends</code> or <code>$includes</code>.</p>
 </div>
 <div class="paragraph">
-<p>For the full syntax of <code>$extends</code> and <code>$includes</code> see the <a href="../reference/syntax-reference.html">Syntax Reference</a>.
-For available builtin variables and functions see the <a href="../reference/builtins.html">Builtins</a> page.</p>
+<p>For the full syntax of <code>$extends</code> and <code>$includes</code> see the <a href="manual/../reference/syntax-reference.html">Syntax Reference</a>.
+For available builtin variables and functions see the <a href="manual/../reference/builtins.html">Builtins</a> page.</p>
 </div>
 <div class="sect2">
 <h3 id="_defining_a_module">Defining a module</h3>
@@ -2440,7 +2440,7 @@ They do not run in a restricted "plain jq only" context, so they can resolve dyn
 </div>
 <div class="paragraph">
 <p>The file is resolved using the standard search path (current directory first, then <code>JF_PATH</code>).
-See the <a href="../reference/syntax-reference.html">Syntax Reference — Search Paths</a> section for details.</p>
+See the <a href="manual/../reference/syntax-reference.html">Syntax Reference — Search Paths</a> section for details.</p>
 </div>
 </div>
 <div class="sect2">
@@ -2548,9 +2548,9 @@ def tag_value:
 The result replaces the original string in the output.</p>
 </div>
 <div class="paragraph">
-<p>For precise definitions see the <a href="../concepts/terminology.html">Terminology</a> page.
-For the full syntax and type annotations see the <a href="../reference/syntax-reference.html">Syntax Reference</a>.
-For available builtin variables and functions see the <a href="../reference/builtins.html">Builtins</a> page.</p>
+<p>For precise definitions see the <a href="manual/../concepts/terminology.html">Terminology</a> page.
+For the full syntax and type annotations see the <a href="manual/../reference/syntax-reference.html">Syntax Reference</a>.
+For available builtin variables and functions see the <a href="manual/../reference/builtins.html">Builtins</a> page.</p>
 </div>
 </div>
 </div>
@@ -2970,8 +2970,8 @@ Structural reuse consists of <strong>structural composition</strong> (<code>$ext
 <p>This page focuses on <strong>structural composition</strong>: the two constructs that combine configuration documents — <strong>inheritance</strong> (<code>$extends</code>) and <strong>inclusion</strong> (<code>$includes</code>).</p>
 </div>
 <div class="paragraph">
-<p>For precise definitions and precedence rules see the <a href="../concepts/terminology.html">Terminology</a> page.
-For the full syntax of each construct see the <a href="../reference/syntax-reference.html">Syntax Reference</a>.</p>
+<p>For precise definitions and precedence rules see the <a href="manual/../concepts/terminology.html">Terminology</a> page.
+For the full syntax of each construct see the <a href="manual/../reference/syntax-reference.html">Syntax Reference</a>.</p>
 </div>
 </div>
 </div>
@@ -2999,7 +2999,7 @@ Use with <code>parent</code>, <code>parentof</code>, <code>ref</code>, or <code>
 </dd>
 <dt class="hdlist1"><strong>$curexpr</strong></dt>
 <dd>
-<p>The current path as a path expression string (e.g. <code>".foo.bar[0]"</code>); at the <a href="../concepts/terminology.html">root position</a> it is <code>"."</code>.
+<p>The current path as a path expression string (e.g. <code>".foo.bar[0]"</code>); at the <a href="reference/../concepts/terminology.html">root position</a> it is <code>"."</code>.
 Available only when evaluating a <strong>value</strong>; not set when evaluating a key.
 Useful for debugging or when you need the path in string form.</p>
 </dd>
@@ -3021,7 +3021,7 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>topatharray(path_expression_string)</code></p>
 </div>
 <div class="paragraph">
-<p>Converts a path expression string (e.g. <code>".foo.bar[0]"</code>) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). The path expression <code>.</code> (or the empty string) is the <a href="../concepts/terminology.html">root position</a>, and converts to <code>[]</code>. Useful for manipulating paths programmatically and passing them to <code>ref</code> or <code>parentof</code>.</p>
+<p>Converts a path expression string (e.g. <code>".foo.bar[0]"</code>) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). The path expression <code>.</code> (or the empty string) is the <a href="reference/../concepts/terminology.html">root position</a>, and converts to <code>[]</code>. Useful for manipulating paths programmatically and passing them to <code>ref</code> or <code>parentof</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/topatharray/input.json</code></p>
@@ -3051,7 +3051,7 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>topathexpr(path_array)</code></p>
 </div>
 <div class="paragraph">
-<p>Converts a path array (slice of keys and indices) into a path expression string (e.g. <code>".foo.bar[0]"</code>). Non-alphanumeric keys, and the empty key, are quoted in bracket notation. The empty path array <code>[]</code>, the <a href="../concepts/terminology.html">root position</a>, converts to <code>"."</code>.</p>
+<p>Converts a path array (slice of keys and indices) into a path expression string (e.g. <code>".foo.bar[0]"</code>). Non-alphanumeric keys, and the empty key, are quoted in bracket notation. The empty path array <code>[]</code>, the <a href="reference/../concepts/terminology.html">root position</a>, converts to <code>"."</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/topathexpr/input.json</code></p>
@@ -3285,7 +3285,7 @@ With a string, <code>reflocal</code> is the same as <code>reflocalexpr</code>.</
 <p>Local nodes never appear in the output, so they hold <em>auxiliary values</em>: data that expressions need but downstream tools must not see.</p>
 </div>
 <div class="paragraph">
-<p>The name is looked up in the context of the file in which the expression is written, as <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines.
+<p>The name is looked up in the context of the file in which the expression is written, as <a href="reference/../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines.
 A file that pulls in another file through <code>$extends</code> can therefore override a local node that the other file’s expressions use.
 A function in a jq module uses the context of the expression that calls it.</p>
 </div>
@@ -3513,7 +3513,7 @@ An unmarked child array still replaces the inherited array.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Defines <em>local nodes</em>, reusable named values, at the root of a file.
 A local node can be named in <code>$extends</code> or <code>$includes</code> like a file, and is found before a file with the same name.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>$local</code> is removed from the final output, and is an error anywhere but at the root of a file.
-Which local nodes a name refers to is decided by <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a>.</p></td>
+Which local nodes a name refers to is decided by <a href="reference/../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a>.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>"eval:&lt;jq-expr&gt;"</code> and <code>"eval:&lt;type&gt;:&lt;jq-expr&gt;"</code></p></td>
@@ -3811,13 +3811,13 @@ The <code>$local</code> key itself is removed from the output.
 <code>$local</code> anywhere but at the root of a file is an error; write <code>raw:$local</code> for a literal key.</p>
 </div>
 <div class="paragraph">
-<p>An expression reads the value of a local node with <a href="builtins.html"><code>reflocal</code></a>, so a local node can hold an auxiliary value that expressions use but the output never contains.</p>
+<p>An expression reads the value of a local node with <a href="reference/builtins.html"><code>reflocal</code></a>, so a local node can hold an auxiliary value that expressions use but the output never contains.</p>
 </div>
 <div class="paragraph">
 <p><strong>Scope</strong></p>
 </div>
 <div class="paragraph">
-<p>A name is looked up in the <em>context</em> of the file in which it is written, as <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines:</p>
+<p>A name is looked up in the <em>context</em> of the file in which it is written, as <a href="reference/../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines:</p>
 </div>
 <div class="ulist">
 <ul>
@@ -4362,7 +4362,7 @@ The <code>` suffix variants (`.json</code>, <code>.yaml++</code>, etc.) are trea
 </div>
 </div>
 <div class="paragraph">
-<p>See the <a href="../concepts/evaluation-model.html">Design</a> page for a detailed description of the evaluation pipeline.</p>
+<p>See the <a href="reference/../concepts/evaluation-model.html">Design</a> page for a detailed description of the evaluation pipeline.</p>
 </div>
 </div>
 </div>
