@@ -35,9 +35,23 @@ function run_normal_test() {
   return ${_ret}
 }
 
+# Converts YAML on stdin to JSON with a plain YAML parser. jq++ is not used
+# here, because it would evaluate eval:, raw:, and reserved keywords that are
+# data in yq++'s output.
+function _yaml_to_json() {
+  if command -v ruby >/dev/null 2>&1; then
+    ruby -ryaml -rjson -e 'puts JSON.dump(YAML.safe_load(STDIN.read))'
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import sys,json,yaml; json.dump(yaml.safe_load(sys.stdin), sys.stdout)'
+  else
+    echo "need ruby or python3 to read YAML" >&2
+    return 1
+  fi
+}
+
 # Runs yq++ on input.yaml++ with the jq++ under test first on PATH, reads the
-# emitted YAML back with that jq++, and compares the value with expected.json,
-# so the result does not depend on which YAML emitter yq++ found.
+# emitted YAML back with a plain YAML parser, and compares the value with
+# expected.json, so the result does not depend on how yq++ formats YAML.
 function run_yq_test() {
   local _testfile="${1}"
   local _dirname
@@ -45,7 +59,7 @@ function run_yq_test() {
   local _ret=1
   _dirname="$(dirname "${_testfile}")"
   PATH="$(dirname "${_JF}"):${PATH}" "${JF_BASEDIR}/bin/yq++" "${_dirname}/input.yaml++" >"${_dirname}/test-output.yaml" 2>"${_dirname}/test-error.txt" || return 1
-  ${_JF} -t yaml <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
+  _yaml_to_json <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
   {
     diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff"
   }

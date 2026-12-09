@@ -16,7 +16,7 @@ Delete `_strip` and pipe the `jq++` output straight into the YAML emitter. `jq` 
 
 ### 2. Test `yq++` by reading its output back
 
-Add an autotest `testType` (`yq`) that runs `tools/bin/yq++` on the case's input file, with the directory of the `jq++` under test first on `PATH`, reads the emitted YAML back with that `jq++` (`-t yaml`), and diffs the JSON against `expected.json` as `normal` cases do. Comparing values rather than YAML text keeps the cases independent of which emitter (ruby or python3) a machine has and of its formatting.
+Add an autotest `testType` (`yq`) that runs `tools/bin/yq++` on the case's input file, with the directory of the `jq++` under test first on `PATH`, reads the emitted YAML back with a plain YAML parser (ruby, or python3 with PyYAML), and diffs the JSON against `expected.json` as `normal` cases do. Comparing values rather than YAML text keeps the cases independent of which emitter a machine has and of its formatting. The output is not read back with `jq++`, which would evaluate `eval:`, `raw:`, and reserved keywords that are data in the output.
 
 Cases live in `tools/etc/autotest/yq/`, one per scenario, with the input as `input.yaml++` so the YAML path is exercised.
 
