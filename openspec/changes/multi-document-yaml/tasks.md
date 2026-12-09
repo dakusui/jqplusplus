@@ -14,6 +14,6 @@
 
 ## 3. `yq++` emits a YAML stream
 
-- [ ] 3.1 Extend `run_yq_test` as Decision 5 describes (read a YAML stream back; honour `stdin` and `inputs`), and add a `yq` case for each new scenario in `specs/commands/yaml-front-end/spec.md`; verify the new cases fail on the unchanged `yq++`
-- [ ] 3.2 Make `tools/bin/yq++` read a stream of JSON values and emit one YAML document per value (Decision 4), in both the Ruby and the Python branch; verify `tools/bin/autotest` passes with each emitter
-- [ ] 3.3 Update the `yq++` section of `README.md` and add the fix to `CHANGELOG.md`; verify `openspec validate --all --strict` passes
+- [x] 3.1 Extend `run_yq_test` as Decision 5 describes (read a YAML stream back; honour `stdin` and `inputs`), and add a `yq` case for each new scenario in `specs/commands/yaml-front-end/spec.md`; verify the new cases fail on the unchanged `yq++`
+- [x] 3.2 Make `tools/bin/yq++` read a stream of JSON values and emit one YAML document per value (Decision 4), in both the Ruby and the Python branch; verify `tools/bin/autotest` passes with each emitter
+- [x] 3.3 Update the `yq++` section of `README.md` and add the fix to `CHANGELOG.md`; verify `openspec validate --all --strict` passes

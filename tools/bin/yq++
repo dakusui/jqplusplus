@@ -2,7 +2,8 @@
 # yq++ — YAML front-end for jq++.
 #
 # jq++ reads YAML/JSON (resolving $extends and eval: expressions) but emits JSON.
-# yq++ wraps it: run jq++ and emit its output, unchanged, as YAML.
+# yq++ wraps it: run jq++ and emit its output, unchanged, as YAML: one YAML
+# document per JSON value jq++ prints (one per input document).
 # Relationship:  yq++ : jq++  ::  yq : jq
 #
 # Usage:    yq++ [jq++ options] [files...]
@@ -13,11 +14,36 @@ set -euo pipefail
 _die() { echo "yq++: $*" >&2; exit 1; }
 command -v jq++ >/dev/null 2>&1 || _die "jq++ not found on PATH"
 
+# Reads the stream of JSON values jq++ prints and emits one YAML document per
+# value, each starting with "---". The ruby branch relies on how jq++ indents
+# its output: a value starts at column 0, and only its last line returns there.
 _to_yaml() {
   if command -v ruby >/dev/null 2>&1; then
-    ruby -ryaml -rjson -e 'puts YAML.dump(JSON.parse(STDIN.read))'
+    ruby -ryaml -rjson -e '
+      buf = +""
+      STDIN.each_line do |line|
+        buf << line
+        next if line =~ /\A\s/
+        begin
+          v = JSON.parse(buf)
+        rescue JSON::ParserError
+          next
+        end
+        print YAML.dump(v)
+        buf = +""
+      end
+      abort "yq++: incomplete JSON from jq++" unless buf.strip.empty?'
   elif command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import sys,json,yaml; print(yaml.safe_dump(json.load(sys.stdin), sort_keys=False), end="")'
+    python3 -c '
+import sys, json, yaml
+s, i, dec = sys.stdin.read(), 0, json.JSONDecoder()
+while True:
+    while i < len(s) and s[i].isspace():
+        i += 1
+    if i == len(s):
+        break
+    v, i = dec.raw_decode(s, i)
+    print(yaml.safe_dump(v, sort_keys=False, explicit_start=True), end="")'
   else
     _die "need ruby or python3 to emit YAML"
   fi

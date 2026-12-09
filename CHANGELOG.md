@@ -38,6 +38,7 @@
 
 - `jq++` evaluates every document of a multi-document YAML input, from a file or from stdin, and prints one JSON value per non-empty document, in order; it used to read only the first and drop the rest silently ([#68](https://github.com/dakusui/jqplusplus/issues/68)).
   Each document is evaluated on its own, and an error names the input and the number of the document.
+- `yq++` emits one YAML document per value `jq++` prints, so a multi-document input and several file operands both work; several files used to fail with a JSON parse traceback ([#157](https://github.com/dakusui/jqplusplus/issues/157)).
 - The remainder of a `raw:` value is final, so `raw:eval:...` now yields the literal string `eval:...` instead of failing.
 - Circular references are reported with the chain of positions involved, for example `.a -> .b -> .a`.
 - A local node that names itself in its own `$extends` or `$includes` is reported as a circular inheritance.

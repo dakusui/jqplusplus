@@ -161,6 +161,15 @@ $ yq++ config.yaml++          # resolve a YAML file, emit YAML
 $ yq++ < config.yaml          # same, from stdin
 ```
 
+`yq++` emits one YAML document per value `jq++` prints, each starting with
+`---`. A multi-document input, such as a Kubernetes bundle, and several input
+files therefore come out as a YAML stream with one document per input
+document, in order:
+
+```shell script
+$ yq++ deployment.yaml++ service.yaml++ > bundle.yaml
+```
+
 `yq++` requires either `ruby` or `python3` (with PyYAML) to emit YAML.
 
 Keys that start with `_` are emitted like any other key. A value that is needed
