@@ -50,7 +50,9 @@ function check_relative_paths() {
       message "" "missing: '${_path}' referenced from '${_html}'"
       _missing=1
     fi
-  done < <(grep -oE '\b(src|href)="[^"]*"' "${_html}" | sed -E 's/^[a-z]+="(.*)"$/\1/' | grep -vE '^([A-Za-z][A-Za-z0-9+.-]*:|[#/])')
+  # Only attributes inside tags, as in rebase_relative_paths of tools/etc/docs/index.sh:
+  # text such as a code listing showing src="..." is not a reference.
+  done < <(perl -0777 -ne 'while (/<[^<>]*>/g) { my $t = $&; print "$1\n" while $t =~ /\b(?:src|href)="([^"]*)"/g }' "${_html}" | grep -vE '^([A-Za-z][A-Za-z0-9+.-]*:|[#/])')
   return "${_missing}"
 }
 
