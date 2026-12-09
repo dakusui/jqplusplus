@@ -85,8 +85,15 @@ type NodeEntryKey struct {
 	baseDir  string
 }
 
-// NodeEntryValue is a document with its inheritances resolved, and the jq
-// modules its expressions can use.
+// Document is an input document with its inheritances resolved: its root, a
+// value of any kind, and the jq modules its expressions can use.
+type Document struct {
+	Value           any
+	CompilerOptions []*JqModule
+}
+
+// NodeEntryValue is an object pulled in by $extends or $includes, with its
+// inheritances resolved, and the jq modules its expressions can use.
 type NodeEntryValue struct {
 	Obj             map[string]any
 	CompilerOptions []*JqModule

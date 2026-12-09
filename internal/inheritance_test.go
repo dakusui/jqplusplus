@@ -19,7 +19,7 @@ func TestLoadAndResolveInheritances_NoExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(2)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -33,7 +33,7 @@ func TestLoadAndResolveInheritances_SingleExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(3), "c": float64(4)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -51,7 +51,7 @@ func TestLoadAndResolveInheritances_OptionalExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"hello": "world"}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -67,7 +67,7 @@ func TestLoadAndResolveInheritances_MultipleExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(2), "c": float64(300), "d": float64(400)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -81,7 +81,7 @@ func TestLoadAndResolveInheritances_SingleInternalExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]any{"x": map[string]any{"a": float64(1), "b": float64(3), "c": float64(4)}}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -94,7 +94,7 @@ func TestLoadAndResolveInheritances_SingleLocalExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]any{"x": map[string]any{"a": float64(1), "b": float64(3), "c": float64(4)}}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -132,7 +132,7 @@ func TestLoadAndResolveInheritances_ExtendsLocalNodeInParent(t *testing.T) {
 		},
 		"name": "child.json",
 	}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -256,7 +256,7 @@ func TestLoadAndResolveInheritances_ExtendsRelativelyAndIndirectly(t *testing.T)
 		"x": "X",
 		"y": "Y",
 	}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -307,7 +307,7 @@ func TestLoadAndResolveInheritances_NestedExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(2), "c": float64(3)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -332,7 +332,7 @@ func TestLoadAndResolveInheritances_SingleIncludes(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(2), "c": float64(4)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -347,7 +347,7 @@ func TestLoadAndResolveInheritances_MultipleIncludes(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(21), "c": float64(30), "d": float64(400)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -362,7 +362,7 @@ func TestLoadAndResolveInheritances_BothExtendsAndIncludes(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(20), "c": float64(30), "d": float64(400)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -376,7 +376,7 @@ func TestLoadAndResolveInheritances_BothExtendsAndIncludesTheSame(t *testing.T) 
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(2), "c": float64(300), "d": float64(400)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -392,7 +392,7 @@ func TestLoadAndResolveInheritances_BothExtendsAndIncludesOneLevelNested(t *test
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(20), "c": float64(30), "d": float64(400)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }

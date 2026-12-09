@@ -1,7 +1,7 @@
 ## 1. Carry the document root as a value of any kind (#55)
 
-- [ ] 1.1 Widen the document types to `any` as design.md Decision 2 describes, keeping non-object roots rejected at the entry; verify `make test`, `make build`, and `tools/bin/autotest` pass with no test changed
-- [ ] 1.2 Add `resolveRoot` (Decision 1) as the entry for the file that is run and for each input document, still rejecting a non-object root; verify the same suites pass unchanged
+- [x] 1.1 Widen the document types to `any` as design.md Decision 2 describes, keeping non-object roots rejected at the entry; verify `make test`, `make build`, and `tools/bin/autotest` pass with no test changed
+- [x] 1.2 Add `resolveRoot` (Decision 1) as the entry for the file that is run and for each input document, still rejecting a non-object root; verify the same suites pass unchanged
 
 ## 2. The root position is written `.`
 

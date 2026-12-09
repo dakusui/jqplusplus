@@ -47,7 +47,7 @@ resolveRoot(value)
 
 ### Decision 2: Widen the document types to `any` (#55)
 
-`NodeEntryValue.Obj` becomes `Value any`; `finishEntry`, `GroundMarkers`, `unwrapNames`, `expandNodeLevelInheritances` and `Paths` take `any`; `ProcessKeySide` and `Evaluator` take and return `any`. `resolvedFile.obj` stays `map[string]any`, because a resolved file is always a pulled-in or object-root file.
+The root of an input document is carried as a new `Document` (`Value any` and its jq modules), returned by `LoadAndResolveInheritances` and `InputDocument.Resolve`; `finishEntry` becomes `finishDocument` over it. `NodeEntryValue` and `resolvedFile` keep `map[string]any`, because what they hold is always a pulled-in object or an object root. Node-level inheritance gets `expandNodeLevelInheritancesIn`, which works on a value of any kind, and `Paths`, `ProcessKeySide` and `Evaluator` take and return `any`.
 
 Node-level inheritance today scans the object for nested objects holding `$extends` or `$includes`, outermost first. Over a root array, the scan is the same with the root itself never a candidate: its elements at depth 1 are the outermost nodes.
 

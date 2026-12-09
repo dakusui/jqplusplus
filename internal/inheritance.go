@@ -11,23 +11,57 @@ import (
 	"strings"
 )
 
-// LoadAndResolveInheritances loads a file, resolves its inheritances, and
-// returns the merged result.
-func LoadAndResolveInheritances(baseDir string, filename string, searchPaths []string) (*NodeEntryValue, error) {
-	pool := NewNodePool(baseDir, searchPaths)
-	nodeEntryValue, err := pool.readEntry(filename, emptyContext(baseDir), Extends, []*JqModule{})
+// LoadAndResolveInheritances loads the file that is run, filename, as one
+// input document and resolves its inheritances.
+func LoadAndResolveInheritances(baseDir string, filename string, searchPaths []string) (*Document, error) {
+	if strings.HasSuffix(filename, "?") {
+		name := filename[:len(filename)-1]
+		if _, err := ResolveFilePath(filepath.Clean(name), baseDir, searchPaths); errors.Is(err, fs.ErrNotExist) {
+			return &Document{Value: map[string]any{}, CompilerOptions: []*JqModule{}}, nil
+		}
+		filename = name
+	}
+	absPath, err := ResolveFilePath(filepath.Clean(filename), baseDir, searchPaths)
+	if err != nil {
+		return nil, composeFileNotFoundError(filename)
+	}
+	return NewNodePool(baseDir, searchPaths).resolveRoot(absPath, emptyContext(baseDir), func() (any, *JqModule, error) {
+		v, module, err := ReadFileAsJSONElement(absPath)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%v: failed to read file: %s", err, absPath)
+		}
+		return v, module, nil
+	})
+}
+
+// resolveRoot resolves the root of an input document, the value that read
+// returns from the file at absPath, in ctx, the empty context of the file
+// that is run. Unlike a file that is pulled in, its root may be a value of
+// any kind.
+func (p *NodePool) resolveRoot(absPath string, ctx *Context, read func() (any, *JqModule, error)) (*Document, error) {
+	v, module, err := read()
 	if err != nil {
 		return nil, err
 	}
-	return finishEntry(nodeEntryValue)
-}
-
-func finishEntry(nodeEntryValue *NodeEntryValue) (*NodeEntryValue, error) {
-	unwrapNames(nodeEntryValue.Obj)
-	if err := GroundMarkers(nodeEntryValue.Obj); err != nil {
+	obj, ok := v.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("expected JSON object, but got %T(%v): in %s", v, v, absPath)
+	}
+	resolved, err := p.resolveContent(absPath, ctx, Extends, func() (map[string]any, *JqModule, error) {
+		return obj, module, nil
+	})
+	if err != nil {
 		return nil, err
 	}
-	return nodeEntryValue, nil
+	return finishDocument(&Document{Value: DeepCopy(resolved.obj), CompilerOptions: appendModules([]*JqModule{}, resolved.modules)})
+}
+
+func finishDocument(doc *Document) (*Document, error) {
+	unwrapNames(doc.Value)
+	if err := GroundMarkers(doc.Value); err != nil {
+		return nil, err
+	}
+	return doc, nil
 }
 
 // InputDocument is one input document of an input given to jq++. Number
@@ -35,12 +69,12 @@ func finishEntry(nodeEntryValue *NodeEntryValue) (*NodeEntryValue, error) {
 // when the input was not split into several documents.
 type InputDocument struct {
 	Number  int
-	resolve func() (*NodeEntryValue, error)
+	resolve func() (*Document, error)
 }
 
 // Resolve resolves the inheritances of the input document, with a node pool
 // of its own, so that nothing resolved for another input document is reused.
-func (d InputDocument) Resolve() (*NodeEntryValue, error) {
+func (d InputDocument) Resolve() (*Document, error) {
 	return d.resolve()
 }
 
@@ -51,7 +85,7 @@ func (d InputDocument) Resolve() (*NodeEntryValue, error) {
 // object. Any other input is one input document, resolved exactly as
 // LoadAndResolveInheritances resolves it.
 func LoadInputDocuments(baseDir string, filename string, searchPaths []string) []InputDocument {
-	whole := []InputDocument{{resolve: func() (*NodeEntryValue, error) {
+	whole := []InputDocument{{resolve: func() (*Document, error) {
 		return LoadAndResolveInheritances(baseDir, filename, searchPaths)
 	}}}
 	absPath, err := ResolveFilePath(filepath.Clean(filename), baseDir, searchPaths)
@@ -82,19 +116,14 @@ func LoadInputDocuments(baseDir string, filename string, searchPaths []string) [
 	return ret
 }
 
-func resolveYAMLDocument(baseDir string, absPath string, doc yamlDocument, searchPaths []string) func() (*NodeEntryValue, error) {
-	return func() (*NodeEntryValue, error) {
+func resolveYAMLDocument(baseDir string, absPath string, doc yamlDocument, searchPaths []string) func() (*Document, error) {
+	return func() (*Document, error) {
 		if doc.Err != nil {
 			return nil, doc.Err
 		}
-		pool := NewNodePool(baseDir, searchPaths)
-		resolved, err := pool.resolveContent(absPath, emptyContext(baseDir), Extends, func() (map[string]any, *JqModule, error) {
-			return DeepCopyAs(doc.Value), nil, nil
+		return NewNodePool(baseDir, searchPaths).resolveRoot(absPath, emptyContext(baseDir), func() (any, *JqModule, error) {
+			return DeepCopy(doc.Value), nil, nil
 		})
-		if err != nil {
-			return nil, err
-		}
-		return finishEntry(&NodeEntryValue{Obj: DeepCopyAs(resolved.obj), CompilerOptions: appendModules([]*JqModule{}, resolved.modules)})
 	}
 }
 
@@ -369,12 +398,23 @@ func compilerOptions(compilerOption *JqModule) []*JqModule {
 // of obj, outermost first. Their entries carry the context they are looked up
 // in; ctx is used for an entry that does not.
 func expandNodeLevelInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool *NodePool, ctx *Context) (*NodeEntryValue, error) {
-	for _, nodepath := range DistinctBy(Map(Sort(Paths(obj, lastElementIsOneOf("$extends", "$includes")), lessPathArrays), DropLast[any]), pathKey) {
+	compilerOptions, err := expandNodeLevelInheritancesIn(obj, compilerOptions, nodepool, ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &NodeEntryValue{Obj: obj, CompilerOptions: compilerOptions}, nil
+}
+
+// expandNodeLevelInheritancesIn resolves, in place, $extends and $includes in
+// every object below the root of v, a value of any kind, outermost first, and
+// returns compilerOptions with the jq modules they bring.
+func expandNodeLevelInheritancesIn(v any, compilerOptions []*JqModule, nodepool *NodePool, ctx *Context) ([]*JqModule, error) {
+	for _, nodepath := range DistinctBy(Map(Sort(Paths(v, lastElementIsOneOf("$extends", "$includes")), lessPathArrays), DropLast[any]), pathKey) {
 		if len(nodepath) == 0 {
 			continue
 		}
 		slog.Debug("BEGIN: Node-level inheritance: ", "nodepath", nodepath)
-		internal, ok := GetAtPath(obj, ToAnySlice(nodepath))
+		internal, ok := GetAtPath(v, ToAnySlice(nodepath))
 		if !ok {
 			continue
 		}
@@ -389,10 +429,10 @@ func expandNodeLevelInheritances(obj map[string]any, compilerOptions []*JqModule
 		}
 		internalObj = nodeEntryValue.Obj
 		compilerOptions = nodeEntryValue.CompilerOptions
-		PutAtPath(obj, ToAnySlice(nodepath), internalObj)
+		PutAtPath(v, ToAnySlice(nodepath), internalObj)
 		slog.Debug("END: Node-level inheritance: ", "nodepath", nodepath)
 	}
-	return &NodeEntryValue{Obj: obj, CompilerOptions: compilerOptions}, nil
+	return compilerOptions, nil
 }
 
 func resolveBothInheritances(obj map[string]any, compilerOptions []*JqModule, nodepool *NodePool, ctx *Context) (*NodeEntryValue, error) {

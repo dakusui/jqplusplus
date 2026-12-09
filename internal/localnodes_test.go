@@ -65,7 +65,7 @@ func resolve(t *testing.T, dir, file string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return result.Obj, nil
+	return result.Value.(map[string]any), nil
 }
 
 func TestPullChainScope_SiblingsDoNotSeeEachOther(t *testing.T) {

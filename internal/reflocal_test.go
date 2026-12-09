@@ -18,7 +18,7 @@ func runFile(t *testing.T, dir, file string, hook func(e *Evaluator)) (map[strin
 		return nil, err
 	}
 	spec := NewInvocationSpecBuilder().AddModules(nev.CompilerOptions...).Build()
-	obj, err := ProcessKeySide(nev.Obj, 7, *spec, dir, nil)
+	obj, err := ProcessKeySide(nev.Value, 7, *spec, dir, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +26,11 @@ func runFile(t *testing.T, dir, file string, hook func(e *Evaluator)) (map[strin
 	if hook != nil {
 		hook(e)
 	}
-	return e.Evaluate()
+	v, err := e.Evaluate()
+	if err != nil {
+		return nil, err
+	}
+	return v.(map[string]any), nil
 }
 
 func TestContextString_MergesAsAnAtom(t *testing.T) {

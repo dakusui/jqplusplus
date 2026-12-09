@@ -24,7 +24,7 @@ func evaluateJSON(t *testing.T, s string, spec InvocationSpec) map[string]any {
 	if err != nil {
 		t.Fatalf("evaluation failed: %v", err)
 	}
-	return ret
+	return ret.(map[string]any)
 }
 
 func assertJSONEqual(t *testing.T, expected string, actual any) {
@@ -143,10 +143,11 @@ func TestEvaluator_ReturnedDocumentIsIndependentOfItsMemory(t *testing.T) {
 	  "a": {"name": "s", "n": 1},
 	  "c": "eval:object:ref([\"a\"])"
 	}`), EmptyInvocationSpec(), "", nil)
-	ret, err := e.Evaluate()
+	v, err := e.Evaluate()
 	if err != nil {
 		t.Fatalf("evaluation failed: %v", err)
 	}
+	ret := v.(map[string]any)
 	assertJSONEqual(t, `{"a": {"name": "s", "n": 1}, "c": {"name": "s", "n": 1}}`, ret)
 
 	// Inside the evaluator, .c and .a may be one value; in what it hands out,
