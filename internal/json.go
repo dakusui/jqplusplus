@@ -201,17 +201,17 @@ func parseYAMLDocuments(data []byte) []yamlDocument {
 	}
 }
 
-// stringifyYAMLKeys makes every key of every mapping in the tree of node,
-// at any depth, a string, so that one decode gives map[string]any for each
+// stringifyYAMLKeys makes every key of every mapping in the tree of node, at
+// any depth, a string, so that one decode gives map[string]any for each
 // mapping: left alone, the decoder gives a mapping with a key that is not a
 // string as a map[any]any, which cannot be written as JSON. A scalar key
 // becomes the string it is written as (1.5 stays "1.5"; a binary key becomes
 // the text it encodes), a key that is null is dropped, and a collection used
 // as a key is an error that names its line. This is how the decoder treats
-// the keys of a mapping decoded into map[string]any. The tree is changed in place, and each node is visited
-// once: aliases are not followed, since the nodes they refer to are in the
-// tree too, so the decoder alone expands them and keeps its checks against
-// cycles and excessive aliasing.
+// the keys of a mapping decoded into map[string]any. The tree is changed in
+// place, and each node is visited once: aliases are not followed, since the
+// nodes they refer to are in the tree too, so the decoder alone expands them
+// and keeps its checks against cycles and excessive aliasing.
 func stringifyYAMLKeys(node *yaml.Node) error {
 	if node.Kind == yaml.MappingNode {
 		kept := node.Content[:0]
