@@ -189,19 +189,51 @@ func parseYAMLDocuments(data []byte) []yamlDocument {
 			ret = append(ret, yamlDocument{Number: n, Empty: true})
 			continue
 		}
-		root := node.Content[0]
-		var v any
-		if root.Kind == yaml.MappingNode {
-			var m map[string]any
-			if err := root.Decode(&m); err != nil {
-				return append(ret, yamlDocument{Number: n, Err: err})
-			}
-			v = m
-		} else if err := root.Decode(&v); err != nil {
+		var v yamlValue
+		if err := node.Content[0].Decode(&v); err != nil {
 			return append(ret, yamlDocument{Number: n, Err: err})
 		}
-		ret = append(ret, yamlDocument{Number: n, Value: v})
+		ret = append(ret, yamlDocument{Number: n, Value: v.v})
 	}
+}
+
+// yamlValue decodes a YAML node of any kind so that every mapping in it,
+// at any depth, becomes a map[string]any: a scalar key becomes the string
+// it is written as, and a collection used as a key is an error that names
+// its line. Left to itself, the decoder gives a mapping with a key that is
+// not a string as a map[any]any, which cannot be written as JSON.
+type yamlValue struct {
+	v any
+}
+
+func (y *yamlValue) UnmarshalYAML(node *yaml.Node) error {
+	switch node.Kind {
+	case yaml.AliasNode:
+		return y.UnmarshalYAML(node.Alias)
+	case yaml.MappingNode:
+		var m map[string]yamlValue
+		if err := node.Decode(&m); err != nil {
+			return err
+		}
+		ret := make(map[string]any, len(m))
+		for k, e := range m {
+			ret[k] = e.v
+		}
+		y.v = ret
+	case yaml.SequenceNode:
+		var s []yamlValue
+		if err := node.Decode(&s); err != nil {
+			return err
+		}
+		ret := make([]any, len(s))
+		for i, e := range s {
+			ret[i] = e.v
+		}
+		y.v = ret
+	default:
+		return node.Decode(&y.v)
+	}
+	return nil
 }
 
 // isEmptyYAMLDocument tells whether node, a decoded document, holds no node:

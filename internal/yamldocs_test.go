@@ -118,3 +118,46 @@ func TestParseYAML_PulledInRule(t *testing.T) {
 		})
 	}
 }
+
+// A mapping below the root turns its scalar keys into strings, as the root
+// mapping does, so that the value can be written as JSON.
+func TestParseYAMLDocuments_NonStringKeysBelowRoot(t *testing.T) {
+	cases := []struct {
+		name     string
+		input    string
+		expected any
+	}{
+		{"root mapping", "1: a\ntrue: b\n", map[string]any{"1": "a", "true": "b"}},
+		{"mapping in a sequence below the root", "a: [{1: x, 1.5: y}]\n",
+			map[string]any{"a": []any{map[string]any{"1": "x", "1.5": "y"}}}},
+		{"mapping below a mapping", "a: {b: {2: w}}\n",
+			map[string]any{"a": map[string]any{"b": map[string]any{"2": "w"}}}},
+		{"sequence root", "- 1: a\n", []any{map[string]any{"1": "a"}}},
+		{"alias", "a: &x {1: v}\nb: *x\n",
+			map[string]any{"a": map[string]any{"1": "v"}, "b": map[string]any{"1": "v"}}},
+		{"merge key", "a: &x {1: v}\nb: [{<<: *x, 2: w}]\n",
+			map[string]any{"a": map[string]any{"1": "v"}, "b": []any{map[string]any{"1": "v", "2": "w"}}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			docs := parseYAMLDocuments([]byte(c.input))
+			if len(docs) != 1 || docs[0].Err != nil || !reflect.DeepEqual(docs[0].Value, c.expected) {
+				t.Fatalf("expected %v, got %+v", c.expected, docs)
+			}
+			if _, err := json.Marshal(docs[0].Value); err != nil {
+				t.Errorf("value cannot be written as JSON: %v", err)
+			}
+		})
+	}
+}
+
+// A collection used as a key is rejected below the root as it is at the root,
+// with an error that names the line.
+func TestParseYAMLDocuments_CollectionKeyBelowRoot(t *testing.T) {
+	for _, input := range []string{"[1, 2]: a\n", "a:\n  - [1, 2]: x\n"} {
+		docs := parseYAMLDocuments([]byte(input))
+		if len(docs) != 1 || docs[0].Err == nil || !strings.Contains(docs[0].Err.Error(), "cannot unmarshal !!seq into string") {
+			t.Errorf("%q: expected an error for the collection key, got %+v", input, docs)
+		}
+	}
+}
