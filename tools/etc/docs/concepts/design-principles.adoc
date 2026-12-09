@@ -9,6 +9,7 @@ An important property of JSON{plus}{plus} is that it does not restrict the space
 The `jq{plus}{plus}` evaluation function maps JSON{plus}{plus} documents to ordinary JSON documents.
 For any valid JSON document _J_, there exists a JSON{plus}{plus} document _X_ such that jq{plus}{plus}(_X_) = _J_.
 In other words, the evaluation function is surjective onto JSON.
+This holds at the root as well: the root of a JSON{plus}{plus} document is a link:terminology.html[position] like any other and may be of any kind, so _J_ need not be an object.
 This property ensures that JSON{plus}{plus} can generate any configuration expected by downstream systems, allowing `jq{plus}{plus}` to be introduced as a pre-processing step without reducing expressiveness.
 
 In practice, this means that adopting JSON{plus}{plus} never forces downstream tools to change their expectations about the resulting configuration structure.footnote:[`raw:` is the guaranteed escape mechanism for values or keys that would otherwise be treated as JSON{plus}{plus} control syntax. jq{plus}{plus} also keeps inheritance-time keywords in the `$...` namespace and treats new keyword families as a major-version compatibility change.]
