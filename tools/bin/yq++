@@ -42,7 +42,9 @@ _to_yaml() {
         rescue JSON::ParserError
           next
         end
-        print YAML.dump(v)
+        # YAML.dump(nil) is "---" and an empty line, which reads back as an
+        # empty document; write the null explicitly.
+        print(v.nil? ? "--- null\n" : YAML.dump(v))
         buf = +""
       end
       abort "yq++: incomplete JSON from jq++" unless buf.strip.empty?'

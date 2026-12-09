@@ -43,6 +43,7 @@
 
 ### Fixes
 
+- `yq++` writes a `null` value as an explicit `null`; with Ruby it wrote a bare `---`, which `jq++` reads back as an empty document and skips ([#159](https://github.com/dakusui/jqplusplus/issues/159)).
 - `jq++` evaluates every document of a multi-document YAML input, from a file or from stdin, and prints one JSON value per non-empty document, in order; it used to read only the first and drop the rest silently ([#68](https://github.com/dakusui/jqplusplus/issues/68)).
   Each document is evaluated on its own, and an error names the input and the number of the document.
 - `yq++` emits one YAML document per value `jq++` prints, so a multi-document input and several file operands both work; several files used to fail with a JSON parse traceback ([#157](https://github.com/dakusui/jqplusplus/issues/157)).

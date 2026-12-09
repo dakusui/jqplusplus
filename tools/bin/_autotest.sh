@@ -87,7 +87,9 @@ function _yaml_to_json() {
 # Runs yq++ on the input of the case (see _run_on_input), with the jq++ under
 # test first on PATH, reads the emitted YAML stream back with a plain YAML
 # parser, and compares its values with expected.json, so the result does not
-# depend on how yq++ formats YAML.
+# depend on how yq++ formats YAML. With "readBack": "jq++" in test.json, the
+# stream is read back with jq++ --input yaml instead, for the cases that check
+# that jq++ reads yq++'s output as the same values.
 function run_yq_test() {
   local _testfile="${1}"
   local _dirname _diff _emitter
@@ -102,7 +104,11 @@ function run_yq_test() {
   }
   for _emitter in "${_emitters[@]}"; do
     YQPP_EMITTER="${_emitter}" PATH="$(dirname "${_JF}"):${PATH}" _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.yaml" "${_dirname}/test-error.txt" "${JF_BASEDIR}/bin/yq++" || return 1
-    _yaml_to_json <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
+    if [[ "$(jq -r '.readBack // ""' "${_testfile}")" == "jq++" ]]; then
+      "${_JF}" --input yaml <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
+    else
+      _yaml_to_json <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
+    fi
     diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff" || true
     _diff=$(cat "${_dirname}/test-output.diff") || return 1
     if [[ -n ${_diff} ]]; then

@@ -18,6 +18,6 @@
 
 ## 4. `yq++` emits values of every kind
 
-- [ ] 4.1 Add `yq` autotest cases for the new scenarios in `specs/commands/yaml-front-end/spec.md`; verify the null case fails with the Ruby emitter on the code of phase 3
-- [ ] 4.2 Make the Ruby branch of `tools/bin/yq++` write `null` explicitly (Decision 6); verify `tools/bin/autotest` passes with each emitter
-- [ ] 4.3 Add the fix to `CHANGELOG.md`; verify `openspec validate --all --strict` passes
+- [x] 4.1 Add `yq` autotest cases for the new scenarios in `specs/commands/yaml-front-end/spec.md`; verify the null case fails with the Ruby emitter on the code of phase 3
+- [x] 4.2 Make the Ruby branch of `tools/bin/yq++` write `null` explicitly (Decision 6); verify `tools/bin/autotest` passes with each emitter
+- [x] 4.3 Add the fix to `CHANGELOG.md`; verify `openspec validate --all --strict` passes
