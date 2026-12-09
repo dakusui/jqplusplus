@@ -120,17 +120,21 @@ One with no non-empty document contributes an empty object.
 
 The root of an input document may be a value of any kind: an object, an array, a string, a number, a boolean, or `null`.
 The root is a link:terminology.html[position] like any other, the _root position_, and a root that is not an object means exactly what the same value means at any other position.
-Only the stages that work on keys of the root object depend on its kind:
+What each stage does with the root depends on its kind:
 
 ----
- stage                            root is an object       root is anything else
- -------------------------------  ----------------------  -------------------------------------------------
- 2  file-level inheritance        $extends, $includes     nothing to do: no root keys
- 3  scope of local nodes          $local                  empty scope: no root keys
- 4  node-level inheritance        objects below the root  objects below the root
- 5  key-side evaluation           keys of every object    keys of objects below the root; the root has none
- 6  value-side evaluation         from the root position  from the root position
- 7  output                        the root's value        the root's value
+ stage                      object root           array root             string root            number, boolean, null root
+ -------------------------  --------------------  ---------------------  ---------------------  --------------------------
+ 2  file-level inheritance  $extends, $includes   none: no root keys     none: no root keys     none: no root keys
+                            at the root
+ 3  scope of local nodes    $local at the root    empty                  empty                  empty
+ 4  node-level inheritance  objects below the     objects below the      none                   none
+                            root                  root
+ 5  key-side evaluation     keys of the root and  keys of objects below  none                   none
+                            of objects below it   the root
+ 6  value-side evaluation   each member at its    each element at its    eval: runs, raw: is    the value itself
+                            own position          own position           stripped
+ 7  output                  the value of the root position, whatever its kind
 ----
 
 A document whose root is not an object therefore has no local nodes and no file-level inheritance, so its names are looked up only as files.
