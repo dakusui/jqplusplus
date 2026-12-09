@@ -205,7 +205,8 @@ func parseYAMLDocuments(data []byte) []yamlDocument {
 // at any depth, a string, so that one decode gives map[string]any for each
 // mapping: left alone, the decoder gives a mapping with a key that is not a
 // string as a map[any]any, which cannot be written as JSON. A scalar key
-// becomes the string it is written as (1.5 stays "1.5"), a key that is null
+// becomes the string it is written as (1.5 stays "1.5"; a binary key, the
+// text it encodes), a key that is null
 // is dropped, and a collection used as a key is an error that names its
 // line. This is how the decoder treats the keys of a mapping decoded into
 // map[string]any. The tree is changed in place, and each node is visited
@@ -250,14 +251,20 @@ func stringYAMLKey(k *yaml.Node) (*yaml.Node, error) {
 	if target.Kind != yaml.ScalarNode {
 		return nil, fmt.Errorf("yaml: line %d: a %s cannot be a mapping key", k.Line, yamlKindName(target.Kind))
 	}
+	ret := *target
 	switch target.ShortTag() {
 	case "!!null":
 		return nil, nil
-	case "!!str", "!!merge", "!!binary":
+	case "!!str", "!!merge":
 		return k, nil
+	case "!!binary":
+		// The decoder reads a mapping as map[string]any only when its keys
+		// are !!str, so a binary key is replaced by the text it encodes.
+		if err := target.Decode(&ret.Value); err != nil {
+			return nil, err
+		}
 	}
-	ret := *target
-	ret.Tag, ret.Anchor = "!!str", ""
+	ret.Tag, ret.Anchor, ret.Style = "!!str", "", yaml.DoubleQuotedStyle
 	ret.Line, ret.Column = k.Line, k.Column
 	return &ret, nil
 }

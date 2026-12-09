@@ -139,6 +139,10 @@ func TestParseYAMLDocuments_NonStringKeysBelowRoot(t *testing.T) {
 			map[string]any{"a": map[string]any{"1": "v"}, "b": []any{map[string]any{"1": "v", "2": "w"}}}},
 		{"alias as a key keeps its anchored value's type", "a: &k 1\nb: [{*k : v}]\n",
 			map[string]any{"a": 1, "b": []any{map[string]any{"1": "v"}}}},
+		{"binary key", "!!binary aGk=: a\nb: [{!!binary aGk=: x}]\n",
+			map[string]any{"hi": "a", "b": []any{map[string]any{"hi": "x"}}}},
+		{"alias to a string as a key", "a: &k x\nb: [{*k : v, 1: w}]\n",
+			map[string]any{"a": "x", "b": []any{map[string]any{"x": "v", "1": "w"}}}},
 		{"null key is dropped", "~: a\nb: [{~: x, 1: y}]\n",
 			map[string]any{"b": []any{map[string]any{"1": "y"}}}},
 	}
