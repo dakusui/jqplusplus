@@ -34,3 +34,13 @@ The system SHALL make `yq++` emit, as YAML, the same values that `jq++` produces
 - **GIVEN** standard input holds the documents `{"a": 1}` and `{"b": 2}` separated by `---`
 - **WHEN** `yq++` runs with no file operand
 - **THEN** it emits a YAML stream of two documents whose values are `{"a": 1}` and `{"b": 2}`, in that order
+
+#### Scenario: Documents whose roots are not mappings
+- **GIVEN** `k.yaml++` holds the documents `[1, 2]`, `"text"`, `42`, and `~`, separated by `---`
+- **WHEN** `yq++ k.yaml++` runs
+- **THEN** it emits a YAML stream of four documents whose values are `[1, 2]`, `"text"`, `42`, and `null`, in that order
+
+#### Scenario: A null value is emitted as an explicit null
+- **GIVEN** `z.yaml++` holds the single document `~`
+- **WHEN** `yq++ z.yaml++` runs and its output is given to `jq++` as a YAML input
+- **THEN** `jq++` prints the single JSON value `null`, not `{}`
