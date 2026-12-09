@@ -498,9 +498,7 @@ body {font-family: Arial;}
 <button class="tablinks" onclick="openTab(event, 'concepts-terminology')"><span class="tab-folder">&nbsp;</span><span class="tab-page">terminology</span></button>
 <button class="tablinks" onclick="openTab(event, 'development-workflow')"><span class="tab-folder">development/</span><span class="tab-page">workflow</span></button>
 <button class="tablinks" onclick="openTab(event, 'manual-custom-functions')"><span class="tab-folder">manual/</span><span class="tab-page">custom-functions</span></button>
-<button class="tablinks" onclick="openTab(event, 'manual-expressions')"><span class="tab-folder">&nbsp;</span><span class="tab-page">expressions</span></button>
 <button class="tablinks" onclick="openTab(event, 'manual-getting-started')"><span class="tab-folder">&nbsp;</span><span class="tab-page">getting-started</span></button>
-<button class="tablinks" onclick="openTab(event, 'manual-structural-reuse')"><span class="tab-folder">&nbsp;</span><span class="tab-page">structural-reuse</span></button>
 <button class="tablinks" onclick="openTab(event, 'reference-builtins')"><span class="tab-folder">reference/</span><span class="tab-page">builtins</span></button>
 <button class="tablinks" onclick="openTab(event, 'reference-syntax-reference')"><span class="tab-folder">&nbsp;</span><span class="tab-page">syntax-reference</span></button>
 </div>
@@ -1347,6 +1345,28 @@ If you use jq++ for the “structure and value resolution” step and keep JSON 
 </div>
 <div class="paragraph">
 <p>You can combine jq++ with any JSON-oriented tools—including <a href="https://stedolan.github.io/jq/manual/">jq</a><a href="#jq">[7]</a> for querying and transformation—and still improve readability by editing in YAML or another format upstream.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_where_to_go_next">Where to go next</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="concepts/../manual/getting-started.html">Getting Started</a> walks through a worked example.</p>
+</li>
+<li>
+<p><a href="concepts/terminology.html">Terminology</a> defines structural reuse, structural composition and expression evaluation precisely.</p>
+</li>
+<li>
+<p>The <a href="concepts/../reference/syntax-reference.html">Syntax Reference</a> gives the full syntax of <a href="concepts/../reference/syntax-reference.html#special-keywords">structural composition</a> (<code>$extends</code>, <code>$includes</code>) and of <a href="concepts/../reference/syntax-reference.html#expression-evaluation">expression evaluation</a> (the <code>eval:</code> and <code>raw:</code> prefixes).</p>
+</li>
+<li>
+<p><a href="concepts/../reference/builtins.html">Builtins</a> lists the variables and functions available in <code>eval:</code> expressions.</p>
+</li>
+<li>
+<p><a href="concepts/../manual/custom-functions.html">Custom Functions</a> shows how to write your own jq functions for <code>eval:</code> expressions.</p>
+</li>
+</ul>
 </div>
 </div>
 </div>
@@ -2538,27 +2558,6 @@ def tag_value:
 <a href="manual/custom-functions.html">open this page in a window</a>
 </p></div>
 </div>
-<div id="manual-expressions" class="tabcontent">
-<div id="manual-expressions_content">
-<div class="sect1">
-<h2 id="_expression_evaluation">Expression Evaluation</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>JSON++ string values and keys that begin with <code>eval:</code> are evaluated as jq expressions.
-The result replaces the original string in the output.</p>
-</div>
-<div class="paragraph">
-<p>For precise definitions see the <a href="manual/../concepts/terminology.html">Terminology</a> page.
-For the full syntax and type annotations see the <a href="manual/../reference/syntax-reference.html">Syntax Reference</a>.
-For available builtin variables and functions see the <a href="manual/../reference/builtins.html">Builtins</a> page.</p>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph text-right"><p>
-<a href="manual/expressions.html">open this page in a window</a>
-</p></div>
-</div>
 <div id="manual-getting-started" class="tabcontent">
 <div id="manual-getting-started_content">
 <div class="paragraph">
@@ -2955,29 +2954,6 @@ urls:
 </div>
 <div class="paragraph text-right"><p>
 <a href="manual/getting-started.html">open this page in a window</a>
-</p></div>
-</div>
-<div id="manual-structural-reuse" class="tabcontent">
-<div id="manual-structural-reuse_content">
-<div class="sect1">
-<h2 id="_structural_reuse">Structural Reuse</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>JSON++ provides <strong>structural reuse</strong> mechanisms that allow configurations to be constructed from reusable fragments.
-Structural reuse consists of <strong>structural composition</strong> (<code>$extends</code> and <code>$includes</code>) and <strong>expression evaluation</strong> (<code>eval:</code>).</p>
-</div>
-<div class="paragraph">
-<p>This page focuses on <strong>structural composition</strong>: the two constructs that combine configuration documents — <strong>inheritance</strong> (<code>$extends</code>) and <strong>inclusion</strong> (<code>$includes</code>).</p>
-</div>
-<div class="paragraph">
-<p>For precise definitions and precedence rules see the <a href="manual/../concepts/terminology.html">Terminology</a> page.
-For the full syntax of each construct see the <a href="manual/../reference/syntax-reference.html">Syntax Reference</a>.</p>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph text-right"><p>
-<a href="manual/structural-reuse.html">open this page in a window</a>
 </p></div>
 </div>
 <div id="reference-builtins" class="tabcontent">
@@ -3562,7 +3538,7 @@ The result of evaluating JSON++ is always ordinary JSON.</p></td>
 </table>
 </div>
 <div class="sect2">
-<h3 id="_special_keywords">Special Keywords</h3>
+<h3 id="special-keywords">Special Keywords</h3>
 <div class="paragraph">
 <p>JSON++ uses a small set of reserved keywords to express control semantics during evaluation.
 At present, the inheritance-time keywords are prefixed with <code>$</code>.
@@ -3852,7 +3828,7 @@ output of r.json++   {"conn": {"host": "r-db", "port": 5432}}</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_expression_evaluation">Expression Evaluation</h3>
+<h3 id="expression-evaluation">Expression Evaluation</h3>
 <div class="paragraph">
 <p>String values (and string keys) that begin with <code>eval:</code> or <code>raw:</code> receive special treatment.</p>
 </div>
