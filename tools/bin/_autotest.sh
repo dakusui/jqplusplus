@@ -66,12 +66,16 @@ function run_normal_test() {
 }
 
 # Converts a YAML stream on stdin to JSON, one value per document, with a
-# plain YAML parser. jq++ is not used
+# plain YAML parser restricted to safe types, as safe_load is. jq++ is not used
 # here, because it would evaluate eval:, raw:, and reserved keywords that are
 # data in yq++'s output.
 function _yaml_to_json() {
   if command -v ruby >/dev/null 2>&1; then
-    ruby -ryaml -rjson -e 'YAML.load_stream(STDIN.read).each { |d| puts JSON.dump(d) }'
+    ruby -ryaml -rjson -e '
+      cl = Psych::ClassLoader::Restricted.new([], [])
+      YAML.parse_stream(STDIN.read).children.each do |d|
+        puts JSON.dump(Psych::Visitors::NoAliasRuby.new(Psych::ScalarScanner.new(cl), cl).accept(d.root))
+      end'
   elif command -v python3 >/dev/null 2>&1; then
     python3 -c 'import sys,json,yaml; [print(json.dumps(d)) for d in yaml.safe_load_all(sys.stdin)]'
   else
@@ -86,25 +90,29 @@ function _yaml_to_json() {
 # depend on how yq++ formats YAML.
 function run_yq_test() {
   local _testfile="${1}"
-  local _dirname
-  local _diff
-  local _ret=1
+  local _dirname _diff _emitter
+  local -a _emitters=()
+  local _ret=0
   _dirname="$(dirname "${_testfile}")"
-  PATH="$(dirname "${_JF}"):${PATH}" _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.yaml" "${_dirname}/test-error.txt" "${JF_BASEDIR}/bin/yq++" || return 1
-  _yaml_to_json <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
-  {
-    diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff"
+  command -v ruby >/dev/null 2>&1 && _emitters+=(ruby)
+  python3 -c 'import yaml' >/dev/null 2>&1 && _emitters+=(python3)
+  [[ ${#_emitters[@]} -gt 0 ]] || {
+    message "FAILED: need ruby or python3 with PyYAML"
+    return 1
   }
-  _diff=$(cat "${_dirname}/test-output.diff") || return 1
-  if [[ -z ${_diff} ]]; then
-    message "PASSED"
-    _ret=0
-  else
-    _ret=1
-    message "FAILED: diff--->
+  for _emitter in "${_emitters[@]}"; do
+    YQPP_EMITTER="${_emitter}" PATH="$(dirname "${_JF}"):${PATH}" _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.yaml" "${_dirname}/test-error.txt" "${JF_BASEDIR}/bin/yq++" || return 1
+    _yaml_to_json <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
+    diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff" || true
+    _diff=$(cat "${_dirname}/test-output.diff") || return 1
+    if [[ -n ${_diff} ]]; then
+      _ret=1
+      message "FAILED with ${_emitter}: diff--->
     ${_diff}
     ---"
-  fi
+    fi
+  done
+  [[ ${_ret} == 0 ]] && message "PASSED (${_emitters[*]})"
   return ${_ret}
 }
 

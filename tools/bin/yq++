@@ -17,8 +17,21 @@ command -v jq++ >/dev/null 2>&1 || _die "jq++ not found on PATH"
 # Reads the stream of JSON values jq++ prints and emits one YAML document per
 # value, each starting with "---". The ruby branch relies on how jq++ indents
 # its output: a value starts at column 0, and only its last line returns there.
+# YQPP_EMITTER (ruby or python3) picks the emitter; by default ruby is used
+# when it is installed, python3 otherwise. The autotest suite sets it to test
+# both.
 _to_yaml() {
-  if command -v ruby >/dev/null 2>&1; then
+  local emitter="${YQPP_EMITTER:-}"
+  if [ -z "$emitter" ]; then
+    if command -v ruby >/dev/null 2>&1; then
+      emitter=ruby
+    elif command -v python3 >/dev/null 2>&1; then
+      emitter=python3
+    else
+      _die "need ruby or python3 to emit YAML"
+    fi
+  fi
+  if [ "$emitter" = ruby ]; then
     ruby -ryaml -rjson -e '
       buf = +""
       STDIN.each_line do |line|
@@ -33,7 +46,7 @@ _to_yaml() {
         buf = +""
       end
       abort "yq++: incomplete JSON from jq++" unless buf.strip.empty?'
-  elif command -v python3 >/dev/null 2>&1; then
+  elif [ "$emitter" = python3 ]; then
     python3 -c '
 import sys, json, yaml
 s, i, dec = sys.stdin.read(), 0, json.JSONDecoder()
@@ -45,7 +58,7 @@ while True:
     v, i = dec.raw_decode(s, i)
     print(yaml.safe_dump(v, sort_keys=False, explicit_start=True), end="")'
   else
-    _die "need ruby or python3 to emit YAML"
+    _die "unknown YQPP_EMITTER: $emitter (use ruby or python3)"
   fi
 }
 
@@ -69,10 +82,7 @@ if [ "$_have_files" -eq 0 ] && [ "$_have_input" -eq 0 ]; then
   set -- --input yaml "$@"
 fi
 
-# Run jq++ first and capture its output. With `set -e`, a jq++ failure exits
-# here with jq++'s own error on stderr — so we never feed empty/partial output
-# into the YAML emitter, which used to bury the real message under a
-# JSON parse traceback.
-_json="$(jq++ "$@")"
-[ -n "$_json" ] || exit 0
-printf '%s\n' "$_json" | _to_yaml
+# Stream jq++ into the emitter. jq++ prints whole values only, so when it
+# fails on a later input document, the values before it are still emitted as
+# YAML, and with pipefail yq++ exits with jq++'s status and its error on stderr.
+jq++ "$@" | _to_yaml
