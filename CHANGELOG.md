@@ -30,7 +30,7 @@
   Split such a file into one file per document, and pull in the one you need.
   Empty documents are ignored, so a trailing `---` is still fine.
   The same holds for a YAML file read with `readfile`, which used to return its first document.
-- **BREAKING** A YAML file or local node whose only document is an explicit null (`~` or `null`) is an error, because its root is not an object; it used to count as `{}`.
+- **BREAKING** A YAML file (an input, a parent, or one read with `readfile`) or local node whose only document is an explicit null (`~` or `null`) is an error, because its root is not an object; it used to count as `{}`.
   Remove the null, or leave the file empty.
 - Local nodes are kept in memory instead of being written to a temporary session directory.
 
