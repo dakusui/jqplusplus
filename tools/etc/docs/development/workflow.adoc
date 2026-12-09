@@ -30,7 +30,7 @@ For documentation of the JSON{plus}{plus} language itself, see the concepts and 
 | Add the `plan-approved` label to the plan pull request.
 
 | Implement an approved plan
-| `/jqpp-implement`, or say "do it" -- adds a pull request for each remaining phase, then the archive pull request, converges the stack, and marks it ready.
+| `/jqpp-implement`, or say "do it" -- adds a pull request for each remaining phase, the last of them the autotest pull request, then the archive pull request, converges the stack, and marks it ready.
 `/jqpp-implement one` stops after the next phase.
 
 | Revise an approved plan
@@ -100,7 +100,7 @@ Each kind of statement has exactly one home, and each home gets a different dept
 
 | Examples of the requirements
 | Scenarios in the delta, each traceable to an autotest case
-| Review the autotest inputs and expected outputs rather than the prose
+| Review the autotest inputs and expected outputs rather than the prose, in the autotest pull request (see <<The Autotest Pull Request>>)
 
 | The internal approach: data structures, algorithms, risks, rejected alternatives
 | The change's `design.md`
@@ -133,6 +133,7 @@ The internal approach, and the reasoning behind it.
 
 `tasks.md`::
 The phases of the implementation, one per phase pull request.
+Its last section is always `Autotest cases`, the phase of the autotest pull request.
 
 The concepts documentation is edited in the same plan, not afterwards.
 
@@ -180,7 +181,8 @@ main
  └─ plan        openspec/changes/<change-id>/ and the concepts documentation
      └─ phase 1
          └─ phase 2 ...
-             └─ archive   delta merged into openspec/specs/, change folder moved
+             └─ autotest    every change to tools/etc/autotest/
+                 └─ archive   delta merged into openspec/specs/, change folder moved
 ----
 
 . *Plan pull request.*
@@ -191,6 +193,9 @@ GitHub does not let authors approve their own pull requests, so the label is the
 . *Phase pull requests.*
 One per phase in `tasks.md`, opened only after the plan carries `plan-approved`.
 Each ticks off its own checkboxes.
+They change no file under `tools/etc/autotest/`.
+. *Autotest pull request.*
+The last phase: every change the change makes to the autotest suite, in one pull request (see <<The Autotest Pull Request>>).
 . *Archive pull request.*
 Merges the delta into `openspec/specs/` and moves the change folder to `openspec/changes/archive/`.
 `/jqpp-implement` opens it right after the last phase, as part of implementing the change, because it records a decision already made: the delta was agreed in the plan and made true by the phases.
@@ -200,6 +205,26 @@ Read it closely where the delta modifies or removes existing requirements, becau
 `/jqpp-land` merges the whole stack with `gh stack merge`, in one all-or-nothing operation.
 Merging only part of a stack is not allowed; reject a pull request that does.
 
+==== The Autotest Pull Request
+
+The *autotest pull request* is the last phase pull request of a stack with an OpenSpec change.
+It holds every change that the change makes under `tools/etc/autotest/`: the cases it adds, the expected outputs it updates, and the cases it removes.
+Its diff is therefore the whole effect of the change on the autotest suite, in one place, and that is where the examples of the requirements are reviewed (see <<What Is Written Where>>).
+
+* The last section of `tasks.md` is always `Autotest cases`.
+It lands on `change/<change-id>/autotest` rather than on a `phase-<n>` branch.
+It covers a case for each scenario of the delta, cases that pin behaviour which must not change, and the existing cases whose expected output the change alters.
+* The phase pull requests below it change nothing under `tools/etc/autotest/`.
+Each phase still runs `tools/bin/autotest` locally.
+An existing case that fails there is either a behaviour change the plan intends, which the phase pull request lists as a case for the autotest pull request to update, or a defect, which is fixed within the phase.
+A case that pins behaviour which must not change is checked locally against the code before the first phase, then committed in the autotest pull request.
+* CI does not run the autotest suite on the phase pull requests, because an existing case may fail there until the autotest pull request updates it (see <<Continuous Integration>>).
+It runs on the autotest pull request, against the code of every phase together.
+The plan and archive pull requests change only documentation and specifications, so CI skips the suite on them too, and the stack runs it exactly once.
+* A change that alters no autotest case still has an autotest pull request, with an empty commit saying so, so that the suite runs on the stack.
+
+A stack without an OpenSpec change has no autotest pull request, and CI runs the suite on each of its pull requests that changes code.
+
 ==== Ready to Land
 
 Every pull request in a stack is opened as a draft and stays one until the stack is _ready to land_.
@@ -208,7 +233,7 @@ A draft cannot be merged, so no pull request lands on its own by accident, while
 A stack is *ready to land* when all of the following hold:
 
 * The plan pull request carries `plan-approved`.
-* For a stack with an OpenSpec change, its top pull request is the archive pull request, `change/<change-id>/archive`.
+* For a stack with an OpenSpec change, its top pull request is the archive pull request, `change/<change-id>/archive`, and the one directly below it is the autotest pull request, `change/<change-id>/autotest`.
 For a stack without one, the user has said that its last pull request is finished.
 * CI passed on every pull request of the stack (`gh pr checks <number>`).
 * The stack is converged (see <<Converging Reviews>>).
@@ -233,13 +258,17 @@ Rebase the stack on `main` with `gh stack rebase` when `main` moves.
 It removes `plan-approved`, amends the plan pull request, and rebases the phases above it; add the label again once the amended plan is agreed.
 That makes the change visible as a decision.
 If the stack already has an archive pull request, run `/jqpp-archive` after the phases are reworked, so that `openspec/specs/` matches the amended delta.
-* Every pull request in a stack is checked by CI against the branch below it.
+* Every pull request in a stack is checked by CI against the branch below it, except that a phase pull request skips the autotest suite.
 Branch protection is evaluated against `main` when the stack merges.
+* If the pull requests below a phase pull request were merged without it, GitHub bases that phase pull request on `main`.
+The skip then no longer applies, because it holds only for a phase pull request based on another branch of its stack; and since branch protection requires the branch to be up to date with `main`, CI runs again, with the suite, before it can be merged.
+So merging the bottom of a stack alone never lets a phase reach `main` without the autotest suite.
 
 Branches in a stack are named after the change ID, because the change ID always exists while an issue is optional.
 
 * `change/<change-id>/plan`
 * `change/<change-id>/phase-<n>`, where `<n>` is the number of the section in `tasks.md`
+* `change/<change-id>/autotest`, for the last section of `tasks.md`
 * `change/<change-id>/archive`
 
 The issue number, if there is one, goes in the description of the plan pull request.
@@ -298,6 +327,8 @@ It always runs to completion; a change that touches only documentation (`*.md`, 
 * *Test* runs `go test -race ./...` on Linux, macOS and Windows with the Go version from `go.mod`.
 On pushes to `main` and on the weekly schedule it also runs on Linux with the newest Go, because that detects upstream drift rather than a regression a pull request introduced.
 Where bash and `jq` are available (Linux and macOS) it also builds the binary and runs the autotest suite; macOS gets a current bash from Homebrew.
+It skips the suite on a phase pull request of a stack with an OpenSpec change: a pull request from `change/<change-id>/phase-<n>` into a branch other than `main`, where `openspec/changes/<change-id>/` exists.
+Such a stack runs the suite on its autotest pull request instead (see <<The Autotest Pull Request>>).
 * *CI passed* summarizes the jobs above.
 It fails if any of them failed or was cancelled, and passes if they succeeded or were skipped.
 
@@ -317,9 +348,16 @@ Configure a branch protection rule (or ruleset) for `main` that requires these s
 Require the summary rather than the individual jobs: the test matrix produces one check per combination, and a required check that no longer exists blocks every pull request.
 
 Also require branches to be up to date before merging, so the checks ran against the code that will land.
+It is also what makes a phase pull request that GitHub has based on `main` run CI again, with the autotest suite, before it can be merged.
 
 Also require conversation resolution before merging, so that GitHub itself refuses a merge while a review thread is unresolved (see <<Converging Reviews>>).
 This holds for threads of the AI review too, which `/jqpp-converge` resolves once it has fixed or answered them.
+
+Administrators can merge past these checks unless the rule is set to apply to them too.
+Whatever gets past them, the push to `main` runs the whole of CI, autotest suite included.
+
+The project uses no merge queue.
+A merge queue tests each merge group on a branch of its own, where the rule that skips the autotest suite on phase pull requests does not hold, so adopting one means revisiting that rule.
 
 === Releases
 
@@ -351,11 +389,12 @@ They wrap the OpenSpec skills and `gh stack`, so a contributor names an activity
 | Skill | What it does
 
 | `/jqpp-propose`
-| Runs `tools/bin/precheck`, creates the plan branch with `gh stack init`, generates the planning artifacts with OpenSpec's propose workflow, drafts the edits to the concepts documentation, and opens the plan pull request.
+| Runs `tools/bin/precheck`, creates the plan branch with `gh stack init`, generates the planning artifacts with OpenSpec's propose workflow, ending `tasks.md` with the `Autotest cases` section, drafts the edits to the concepts documentation, and opens the plan pull request.
 
 | `/jqpp-implement`
 | Refuses unless the plan pull request carries `plan-approved`.
 Implements every remaining phase in turn: for each, adds the phase branch with `gh stack add`, implements the phase with OpenSpec's apply workflow, and opens its pull request.
+The last phase is the autotest pull request, which takes every change to `tools/etc/autotest/`; the phases before it touch none.
 After the phase that ticks the last box of `tasks.md`, it runs the archive step of `/jqpp-archive`: it archives the change on a top branch with OpenSpec's archive workflow, opens the archive pull request, runs `/jqpp-converge` on the stack, and marks the stack ready (see <<Ready to Land>>).
 So once the plan is approved, one run, or just "do it", takes the change to a stack that is ready to land.
 `/jqpp-implement one` stops after the next phase instead.
