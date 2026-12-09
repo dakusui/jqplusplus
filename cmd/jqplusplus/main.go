@@ -184,14 +184,8 @@ func inputFiles(args []string, inputExt string) ([]internal.NodeEntryKey, func()
 }
 
 func processNodeEntryKeys(in []internal.NodeEntryKey) int {
-	ret := 0
 	for _, eachNodeEntryKey := range in {
-		docs, err := internal.LoadInputDocuments(eachNodeEntryKey.BaseDir(), eachNodeEntryKey.Filename(), internal.SearchPaths())
-		if err != nil {
-			_, _ = os.Stderr.WriteString(fmt.Sprintf("ERROR: %s: in %v\n", err.Error(), eachNodeEntryKey))
-			return 1
-		}
-		for _, doc := range docs {
+		for _, doc := range internal.LoadInputDocuments(eachNodeEntryKey.BaseDir(), eachNodeEntryKey.Filename(), internal.SearchPaths()) {
 			v, err := processInputDocument(eachNodeEntryKey, doc)
 			if err != nil {
 				_, _ = os.Stderr.WriteString(fmt.Sprintf("ERROR: %s: in %s\n", err.Error(), describeInputDocument(eachNodeEntryKey, doc)))
@@ -202,7 +196,7 @@ func processNodeEntryKeys(in []internal.NodeEntryKey) int {
 			}
 		}
 	}
-	return ret
+	return 0
 }
 
 // describeInputDocument names doc for an error message: the input, and the

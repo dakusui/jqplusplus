@@ -50,24 +50,24 @@ func (d InputDocument) Resolve() (*NodeEntryValue, error) {
 // input documents, and if it has none, one input document holds an empty
 // object. Any other input is one input document, resolved exactly as
 // LoadAndResolveInheritances resolves it.
-func LoadInputDocuments(baseDir string, filename string, searchPaths []string) ([]InputDocument, error) {
+func LoadInputDocuments(baseDir string, filename string, searchPaths []string) []InputDocument {
 	whole := []InputDocument{{resolve: func() (*NodeEntryValue, error) {
 		return LoadAndResolveInheritances(baseDir, filename, searchPaths)
 	}}}
 	absPath, err := ResolveFilePath(filepath.Clean(filename), baseDir, searchPaths)
 	if err != nil {
-		return whole, nil
+		return whole
 	}
 	if ft, ok := detectFileType(absPath); !ok || ft != YAML {
-		return whole, nil
+		return whole
 	}
 	data, err := os.ReadFile(absPath)
 	if err != nil {
-		return whole, nil
+		return whole
 	}
 	docs := parseYAMLDocuments(data)
 	if len(docs) <= 1 {
-		return whole, nil
+		return whole
 	}
 	var ret []InputDocument
 	for _, d := range docs {
@@ -79,7 +79,7 @@ func LoadInputDocuments(baseDir string, filename string, searchPaths []string) (
 	if len(ret) == 0 {
 		ret = append(ret, InputDocument{Number: docs[0].Number, resolve: resolveYAMLDocument(baseDir, absPath, yamlDocument{Value: map[string]any{}}, searchPaths)})
 	}
-	return ret, nil
+	return ret
 }
 
 func resolveYAMLDocument(baseDir string, absPath string, doc yamlDocument, searchPaths []string) func() (*NodeEntryValue, error) {

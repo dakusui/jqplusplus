@@ -23,6 +23,10 @@ function _run_on_input() {
   local -a _operands=()
   local _input i
   _input="$(find "${_dirname}" -maxdepth 1 -name 'input.*' -print -quit)"
+  if [[ "$(jq -r '.inputs // empty | length' "${_testfile}")" == "" && -z "${_input}" ]]; then
+    echo "autotest: no input.* file and no \"inputs\" in ${_testfile}" >"${_err}"
+    return 2
+  fi
   if [[ "$(jq -r '.inputs // empty | length' "${_testfile}")" != "" ]]; then
     while IFS= read -r i; do
       _operands+=("${_dirname}/${i}")
