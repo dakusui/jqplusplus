@@ -89,6 +89,33 @@ Any `eval:` expression in a file that includes such a `.jq` file via `$extends` 
 
 Files with no extension or with `.json{plus}{plus}`, `.yaml{plus}{plus}`, `.toml{plus}{plus}`, `.json5{plus}{plus}`, `.conf{plus}{plus}`, or `.hocon{plus}{plus}` are treated the same as their base format.
 
+*Input documents*
+
+An input is split into link:terminology.html[input documents] before anything else.
+A YAML input may hold several documents separated by `---`; every non-empty one becomes an input document, in order.
+An empty document, such as the one after a trailing `---` or one holding only comments, is skipped.
+A YAML input with no non-empty document is one input document whose value is an empty object, and an input in any other format is exactly one input document.
+
+Each input document then goes through Stages 2 to 7 on its own, as if it were a separate input file.
+It sees none of the local nodes or values of the other input documents of the same input, and nothing resolved for one of them is reused for another.
+
+----
+ bundle.yaml++                                   standard output
++---------------------+
+| kind: Deployment    | -- input document 1 --> Stages 2-7 --> value 1
+| ---                 |
+| # only a comment    | -- empty, skipped
+| ---                 |
+| kind: Service       | -- input document 2 --> Stages 2-7 --> value 2
+| ---                 | -- empty, skipped
++---------------------+
+----
+
+When an input document fails, the error names the input and the number of the document, counted over every document of the input, empty ones included.
+
+A file or a local node pulled in by `$extends` or `$includes` is not split: it must hold at most one non-empty document, and one with more is an error.
+One with no non-empty document contributes an empty object.
+
 ==== Stage 2 — File-level inheritance
 
 `$extends` and `$includes` at the root of the current object are resolved.
@@ -237,6 +264,8 @@ Circular references, where evaluating position A needs the value of A, are repor
 
 The fully resolved `map[string]any` object is serialised to JSON with two-space indentation and written to standard output.
 When multiple input files are provided on the command line, each is processed independently and its output is written in order.
+The output of `jq{plus}{plus}` is therefore a stream of JSON values: one per input document, in the order of the input documents within an input and of the inputs on the command line.
+Processing stops at the first input document that fails, after the values of the input documents before it have been written, and `jq{plus}{plus}` exits with a non-zero status.
 When no file arguments are given, `jq{plus}{plus}` reads from standard input, writing the input to a temporary file first (since the inheritance resolution needs a filesystem path to anchor relative file references).
 
 ---

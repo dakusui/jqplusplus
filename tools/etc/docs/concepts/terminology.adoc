@@ -148,3 +148,10 @@ In practice, jq{plus}{plus} keeps inheritance-time control keywords in the `$...
   "raw:$extends": "this key appears verbatim in the output"
 }
 ----
+
+=== Input Documents
+
+*Input document*:: An input document is one value that an input given to `jq{plus}{plus}` holds, evaluated as a JSON{plus}{plus} document of its own.
+A YAML input holds one input document per non-empty YAML document, separated by `---`; any other input holds exactly one.
+
+*Empty document*:: An empty document is a YAML document that holds no node, such as the one after a trailing `---` or one holding only comments; it is not an input document.
