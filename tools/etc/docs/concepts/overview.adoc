@@ -203,6 +203,14 @@ If you use jq++ for the “structure and value resolution” step and keep JSON 
 
 You can combine jq++ with any JSON-oriented tools—including https://stedolan.github.io/jq/manual/[jq]<<jq>> for querying and transformation—and still improve readability by editing in YAML or another format upstream.
 
+=== Where to go next
+
+* link:../manual/getting-started.html[Getting Started] walks through a worked example.
+* link:terminology.html[Terminology] defines structural reuse, structural composition and expression evaluation precisely.
+* The link:../reference/syntax-reference.html[Syntax Reference] gives the full syntax of link:../reference/syntax-reference.html#_special_keywords[structural composition] (`$extends`, `$includes`) and of link:../reference/syntax-reference.html#_expression_evaluation[expression evaluation] (the `eval:` and `raw:` prefixes).
+* link:../reference/builtins.html[Builtins] lists the variables and functions available in `eval:` expressions.
+* link:../manual/custom-functions.html[Custom Functions] shows how to write your own jq functions for `eval:` expressions.
+
 [bibliography]
 == References
 
