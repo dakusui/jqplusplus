@@ -15,7 +15,20 @@ function extract_content() {
   local _filestem="${1}"
   local _id
   _id=$(filestem_to_id "${_filestem}")
-  cat "../../../docs/${_filestem}.html" | xmllint --nocdata --html --xpath '//div[@id="content"]' - | sed -E 's/<div id="content">/<div id="'"${_id}"'_content">/g'
+  cat "../../../docs/${_filestem}.html" | xmllint --nocdata --html --xpath '//div[@id="content"]' - | sed -E 's/<div id="content">/<div id="'"${_id}"'_content">/g' | rebase_relative_paths "$(dirname "${_filestem}")"
+}
+
+# The content of a page under a folder (e.g. "concepts/") is copied into index.html at the top,
+# so its relative paths, such as a generated diagram image or a link to a sibling page, must be
+# prefixed with that folder to keep pointing at the same files.
+# Absolute URLs, data URIs, root-relative paths and fragments ("#...") are left as they are.
+function rebase_relative_paths() {
+  local _dir="${1}"
+  if [[ "${_dir}" == "." ]]; then
+    cat
+    return
+  fi
+  DIR="${_dir}" perl -pe 's{\b(src|href)="(?![A-Za-z][A-Za-z0-9+.-]*:|[#/])([^"]*)"}{$1="$ENV{DIR}/$2"}g'
 }
 
 function copy_images() {

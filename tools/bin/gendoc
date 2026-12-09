@@ -31,6 +31,25 @@ function main() {
   message -n "Generating 'docs/index.html'"
   tools/etc/docs/index.sh >docs/index.html
   message "...done"
+  message -n "Checking relative paths in 'docs/index.html'"
+  check_relative_paths docs/index.html
+  message "...done"
+}
+
+# Fails if a relative src or href in the given HTML file names a file that does not exist,
+# such as a diagram image of a page under a folder whose path was not rebased for index.html.
+function check_relative_paths() {
+  local _html="${1}" _dir _path _missing=0
+  _dir="$(dirname "${_html}")"
+  while IFS= read -r _path; do
+    _path="${_path%%#*}"
+    [[ -z "${_path}" ]] && continue
+    if [[ ! -e "${_dir}/${_path}" ]]; then
+      message "" "missing: '${_path}' referenced from '${_html}'"
+      _missing=1
+    fi
+  done < <(grep -oE '\b(src|href)="[^"]*"' "${_html}" | sed -E 's/^[a-z]+="(.*)"$/\1/' | grep -vE '^([A-Za-z][A-Za-z0-9+.-]*:|[#/])')
+  return "${_missing}"
 }
 
 (cd "$(dirname "$(dirname "$(dirname "${0}")")")" && main "$@")
