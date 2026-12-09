@@ -72,3 +72,36 @@ func TestParseYAMLDocuments_ValueMatchesUnmarshal(t *testing.T) {
 		t.Errorf("expected %v, got %v", v, docs)
 	}
 }
+
+func TestParseYAML_PulledInRule(t *testing.T) {
+	cases := []struct {
+		name     string
+		input    string
+		expected map[string]any
+		err      string
+	}{
+		{"one document", "a: 1\n", map[string]any{"a": 1}, ""},
+		{"one document and a trailing separator", "a: 1\n---\n", map[string]any{"a": 1}, ""},
+		{"empty document first", "---\n# c\n---\na: 1\n", map[string]any{"a": 1}, ""},
+		{"no document", "# only\n", map[string]any{}, ""},
+		{"two documents", "a: 1\n---\nb: 2\n", nil, "more than one document"},
+		{"non-mapping root", "- 1\n", nil, "sequence"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v, _, err := parseYAML([]byte(c.input))
+			if c.err != "" {
+				if err == nil || !strings.Contains(err.Error(), c.err) {
+					t.Fatalf("expected an error containing %q, got %v", c.err, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(v, c.expected) {
+				t.Errorf("expected %v, got %v", c.expected, v)
+			}
+		})
+	}
+}

@@ -26,6 +26,9 @@
 - **BREAKING** `$local` anywhere but at the root of a file is an error; write `raw:$local` for a literal key.
 - **BREAKING** `yq++` emits the output of `jq++` unchanged: keys that start with `_` are no longer removed, and `jq` is no longer required ([#146](https://github.com/dakusui/jqplusplus/issues/146)).
   Move a `_`-prefixed field that only held a value for expressions into `$local`, and read it with `reflocal`.
+- **BREAKING** A YAML file or local node pulled in by `$extends` or `$includes` that holds more than one non-empty document is an error; it used to contribute its first document and drop the rest silently ([#68](https://github.com/dakusui/jqplusplus/issues/68)).
+  Split such a file into one file per document, and pull in the one you need.
+  Empty documents are ignored, so a trailing `---` is still fine.
 - Local nodes are kept in memory instead of being written to a temporary session directory.
 
 ### Fixes

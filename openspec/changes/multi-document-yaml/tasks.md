@@ -8,9 +8,9 @@
 
 ## 2. A pulled-in file or local node holds at most one document
 
-- [ ] 2.1 Add autotest cases under `tools/etc/autotest/input-documents/` for each scenario of the requirement "A pulled-in file or local node holds at most one document"; verify the two-document cases fail on the code of phase 1
-- [ ] 2.2 Make `parseYAML` apply the pulled-in rule (Decision 1), naming the file or the local node; verify `make test`, `make build`, and `tools/bin/autotest` pass
-- [ ] 2.3 Record the **BREAKING** change for parents with several documents in `CHANGELOG.md`, with the migration (split the file)
+- [x] 2.1 Add autotest cases under `tools/etc/autotest/input-documents/` for each scenario of the requirement "A pulled-in file or local node holds at most one document"; verify the two-document cases fail on the code of phase 1
+- [x] 2.2 Make `parseYAML` apply the pulled-in rule (Decision 1), naming the file or the local node; verify `make test`, `make build`, and `tools/bin/autotest` pass
+- [x] 2.3 Record the **BREAKING** change for parents with several documents in `CHANGELOG.md`, with the migration (split the file)
 
 ## 3. `yq++` emits a YAML stream
 

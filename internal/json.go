@@ -136,12 +136,26 @@ func readYAML(path string) (any, *JqModule, error) {
 	return parseYAML(data)
 }
 
+// parseYAML parses data as the content of one file or local node: it may
+// hold at most one non-empty document, and with none it is an empty object.
 func parseYAML(data []byte) (any, *JqModule, error) {
-	var m map[string]any
-	if err := yaml.Unmarshal(data, &m); err != nil {
-		return nil, nil, err
+	var ret map[string]any
+	for _, d := range parseYAMLDocuments(data) {
+		switch {
+		case d.Err != nil:
+			return nil, nil, d.Err
+		case d.Empty:
+			continue
+		case ret != nil:
+			return nil, nil, fmt.Errorf("holds more than one document (document %d is the second one that is not empty); split it into one file per document", d.Number)
+		default:
+			ret = d.Value
+		}
 	}
-	return m, nil, nil
+	if ret == nil {
+		ret = map[string]any{}
+	}
+	return ret, nil, nil
 }
 
 // yamlDocument is one document of a YAML stream. Number counts every
