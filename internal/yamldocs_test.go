@@ -118,3 +118,80 @@ func TestParseYAML_PulledInRule(t *testing.T) {
 		})
 	}
 }
+
+// A mapping below the root turns its scalar keys into strings, as the root
+// mapping does, so that the value can be written as JSON.
+func TestParseYAMLDocuments_NonStringKeysBelowRoot(t *testing.T) {
+	cases := []struct {
+		name     string
+		input    string
+		expected any
+	}{
+		{"root mapping", "1: a\ntrue: b\n", map[string]any{"1": "a", "true": "b"}},
+		{"mapping in a sequence below the root", "a: [{1: x, 1.5: y}]\n",
+			map[string]any{"a": []any{map[string]any{"1": "x", "1.5": "y"}}}},
+		{"mapping below a mapping", "a: {b: {2: w}}\n",
+			map[string]any{"a": map[string]any{"b": map[string]any{"2": "w"}}}},
+		{"sequence root", "- 1: a\n", []any{map[string]any{"1": "a"}}},
+		{"alias", "a: &x {1: v}\nb: *x\n",
+			map[string]any{"a": map[string]any{"1": "v"}, "b": map[string]any{"1": "v"}}},
+		{"merge key", "a: &x {1: v}\nb: [{<<: *x, 2: w}]\n",
+			map[string]any{"a": map[string]any{"1": "v"}, "b": []any{map[string]any{"1": "v", "2": "w"}}}},
+		{"alias as a key keeps its anchored value's type", "a: &k 1\nb: [{*k : v}]\n",
+			map[string]any{"a": 1, "b": []any{map[string]any{"1": "v"}}}},
+		{"binary key", "!!binary aGk=: a\nb: [{!!binary aGk=: x}]\n",
+			map[string]any{"hi": "a", "b": []any{map[string]any{"hi": "x"}}}},
+		{"alias to a string as a key", "a: &k x\nb: [{*k : v, 1: w}]\n",
+			map[string]any{"a": "x", "b": []any{map[string]any{"x": "v", "1": "w"}}}},
+		{"null key is dropped", "~: a\nb: [{~: x, 1: y}]\n",
+			map[string]any{"b": []any{map[string]any{"1": "y"}}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			docs := parseYAMLDocuments([]byte(c.input))
+			if len(docs) != 1 || docs[0].Err != nil || !reflect.DeepEqual(docs[0].Value, c.expected) {
+				t.Fatalf("expected %v, got %+v", c.expected, docs)
+			}
+			if _, err := json.Marshal(docs[0].Value); err != nil {
+				t.Errorf("value cannot be written as JSON: %v", err)
+			}
+		})
+	}
+}
+
+// A collection used as a key is rejected below the root as it is at the root,
+// with an error that names the line.
+func TestParseYAMLDocuments_CollectionKeyBelowRoot(t *testing.T) {
+	cases := map[string]string{
+		"[1, 2]: a\n":                 "line 1: a sequence cannot be a mapping key",
+		"a:\n  - [1, 2]: x\n":         "line 2: a sequence cannot be a mapping key",
+		"a: &m {b: 1}\nc: {*m : x}\n": "line 2: a mapping cannot be a mapping key",
+		"a: [{1: x, '1': y}]\n":       "already defined",
+	}
+	for input, expected := range cases {
+		docs := parseYAMLDocuments([]byte(input))
+		if len(docs) != 1 || docs[0].Err == nil || !strings.Contains(docs[0].Err.Error(), expected) {
+			t.Errorf("%q: expected an error containing %q, got %+v", input, expected, docs)
+		}
+	}
+}
+
+// The decoder's own checks still apply to aliases below the root: an anchor
+// whose value contains itself, and a document that expands too many aliases.
+func TestParseYAMLDocuments_AliasChecks(t *testing.T) {
+	bomb := "a: &a [x, x, x, x, x, x, x, x, x, x]\n"
+	for i := 1; i < 9; i++ {
+		prev, name := string(rune('a'+i-1)), string(rune('a'+i))
+		bomb += name + ": &" + name + " [" + strings.Repeat("*"+prev+", ", 9) + "*" + prev + "]\n"
+	}
+	cases := map[string]string{
+		"a: &a\n  b: *a\n": "anchor 'a' value contains itself",
+		bomb:               "excessive aliasing",
+	}
+	for input, expected := range cases {
+		docs := parseYAMLDocuments([]byte(input))
+		if len(docs) != 1 || docs[0].Err == nil || !strings.Contains(docs[0].Err.Error(), expected) {
+			t.Errorf("expected an error containing %q, got %+v", expected, docs)
+		}
+	}
+}
