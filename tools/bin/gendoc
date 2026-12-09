@@ -31,6 +31,29 @@ function main() {
   message -n "Generating 'docs/index.html'"
   tools/etc/docs/index.sh >docs/index.html
   message "...done"
+  message -n "Checking relative paths in 'docs/index.html'"
+  check_relative_paths docs/index.html
+  message "...done"
+}
+
+# Fails if a relative src or href in the given HTML file names a file that does not exist,
+# such as a diagram image of a page under a folder whose path was not rebased for index.html.
+function check_relative_paths() {
+  local _html="${1}" _dir _path _missing=0
+  _dir="$(dirname "${_html}")"
+  while IFS= read -r _path; do
+    _path="${_path%%#*}"
+    _path="${_path%%\?*}"
+    _path="$(printf '%b' "${_path//%/\\x}")"
+    [[ -z "${_path}" ]] && continue
+    if [[ ! -e "${_dir}/${_path}" ]]; then
+      message "" "missing: '${_path}' referenced from '${_html}'"
+      _missing=1
+    fi
+  # Only attributes inside tags, as in rebase_relative_paths of tools/etc/docs/index.sh:
+  # text such as a code listing showing src="..." is not a reference.
+  done < <(perl -0777 -ne 'while (/<[^<>]*>/g) { my $t = $&; print "$1\n" while $t =~ /\b(?:src|href)="([^"]*)"/g }' "${_html}" | grep -vE '^([A-Za-z][A-Za-z0-9+.-]*:|[#/])')
+  return "${_missing}"
 }
 
 (cd "$(dirname "$(dirname "$(dirname "${0}")")")" && main "$@")
