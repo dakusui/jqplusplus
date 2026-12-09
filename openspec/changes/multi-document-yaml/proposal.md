@@ -16,7 +16,7 @@ A YAML stream can hold several documents separated by `---`. `jq++` reads only t
 
 Not part of this change:
 
-- Roots that are not mappings (#54, #55). Each input document must still be a mapping; a sequence or a scalar fails as it does today, now with the number of the document in the message.
+- Roots that are not mappings (#159, with #54 and #55). What such a root means in JSON++ is not decided, so each input document must still be a mapping; a sequence or a scalar fails as it does today, now with the number of the document in the message, instead of being given a meaning ahead of that decision.
 - Several values in one JSON, JSON5, TOML, or HOCON input. Only YAML has documents.
 - Letting an input document pull in a sibling document of the same stream.
 - Re-implementing `yq++` in Go, or a YAML output option in `jq++`.

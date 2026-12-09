@@ -17,7 +17,7 @@
 
 **Non-Goals:**
 
-- Roots that are not mappings (#54, #55).
+- Roots that are not mappings (#159, with #54 and #55).
 - Several values in one non-YAML input.
 
 ## Decisions
