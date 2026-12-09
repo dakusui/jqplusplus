@@ -1,0 +1,87 @@
+# commands/input-documents Specification
+
+## Purpose
+
+Defines how `jq++` splits an input into input documents, evaluates each of them, and prints their values as a stream of JSON values.
+
+## Requirements
+
+### Requirement: Every input document of a YAML input is evaluated
+
+The system SHALL evaluate each non-empty document of a YAML input, read from a file or from standard input, as a separate input document, and SHALL print one JSON value per input document, in the order of the documents and, for several inputs, in the order of the inputs.
+
+#### Scenario: A file holding three documents
+- **GIVEN** `m.yaml++` holds the documents `{"a": 1}`, `{"b": 2}`, and `{"c": 3}` separated by `---`
+- **WHEN** `jq++ m.yaml++` runs
+- **THEN** it prints the JSON values `{"a": 1}`, `{"b": 2}`, and `{"c": 3}`, in that order, and exits with status 0
+
+#### Scenario: Several documents from standard input
+- **GIVEN** standard input holds the documents `{"a": 1}` and `{"b": 2}` separated by `---`
+- **WHEN** `jq++ --input yaml` runs
+- **THEN** it prints the JSON values `{"a": 1}` and `{"b": 2}`, in that order
+
+#### Scenario: Several inputs, some holding several documents
+- **GIVEN** `p.yaml++` holds the documents `{"a": 1}` and `{"b": 2}`, and `q.yaml++` holds the single document `{"c": 3}`
+- **WHEN** `jq++ p.yaml++ q.yaml++` runs
+- **THEN** it prints the JSON values `{"a": 1}`, `{"b": 2}`, and `{"c": 3}`, in that order
+
+### Requirement: Empty documents are skipped
+
+The system SHALL skip a YAML document that holds no node, such as the one after a trailing `---` or one holding only comments, and SHALL treat a YAML input with no non-empty document as one input document whose value is an empty object.
+
+#### Scenario: A trailing document separator
+- **GIVEN** `t.yaml++` holds the document `{"a": 1}` followed by a line `---` and nothing else
+- **WHEN** `jq++ t.yaml++` runs
+- **THEN** it prints the single JSON value `{"a": 1}`
+
+#### Scenario: An empty document between two others
+- **GIVEN** `e.yaml++` holds the document `{"a": 1}`, a document holding only a comment, and the document `{"b": 2}`, separated by `---`
+- **WHEN** `jq++ e.yaml++` runs
+- **THEN** it prints the JSON values `{"a": 1}` and `{"b": 2}`, in that order
+
+#### Scenario: An input holding only a comment
+- **GIVEN** `c.yaml++` holds only a comment line
+- **WHEN** `jq++ c.yaml++` runs
+- **THEN** it prints the single JSON value `{}`
+
+### Requirement: Input documents are evaluated independently
+
+The system SHALL evaluate each input document as a separate JSON++ document, so that the local nodes defined in one input document, and the values it holds, are not visible to the other input documents of the same input.
+
+#### Scenario: Each input document uses its own local node of the same name
+- **GIVEN** `l.yaml++` holds the document `{"$local": {"base": {"x": 1}}, "$extends": ["base"]}` followed by the document `{"$local": {"base": {"x": 2}}, "$extends": ["base"]}`, separated by `---`
+- **WHEN** `jq++ l.yaml++` runs
+- **THEN** it prints the JSON values `{"x": 1}` and `{"x": 2}`, in that order
+
+#### Scenario: A local node of a sibling document is not found
+- **GIVEN** `s.yaml++` holds the document `{"$local": {"base": {"x": 1}}, "a": 1}` followed by the document `{"$extends": ["base"]}`, separated by `---`, and no file named `base` exists
+- **WHEN** `jq++ s.yaml++` runs
+- **THEN** it reports that `base` is not found and exits with a non-zero status
+
+### Requirement: An error names the input document
+
+When an input document cannot be evaluated, the system SHALL report an error naming the input and the number of the document, counted from 1 over every document of the input including empty ones, SHALL print the values of the input documents before it, and SHALL exit with a non-zero status.
+
+#### Scenario: The second document is not a mapping
+- **GIVEN** `n.yaml++` holds the document `{"a": 1}` followed by a document whose root is the sequence `[1, 2]`, separated by `---`
+- **WHEN** `jq++ n.yaml++` runs
+- **THEN** it prints the JSON value `{"a": 1}`, reports an error that names `n.yaml++` and document 2, and exits with a non-zero status
+
+### Requirement: A pulled-in file or local node holds at most one document
+
+The system SHALL fail, naming the file or the local node, when a file or a local node pulled in by `$extends` or `$includes` holds more than one non-empty YAML document; one with no non-empty document SHALL contribute an empty object.
+
+#### Scenario: A parent file holding two documents
+- **GIVEN** `base.yaml++` holds the documents `{"x": 1}` and `{"y": 2}` separated by `---`, and `child.yaml++` holds `{"$extends": ["base.yaml++"], "z": 3}`
+- **WHEN** `jq++ child.yaml++` runs
+- **THEN** it reports an error that names `base.yaml++` as holding more than one document, and exits with a non-zero status
+
+#### Scenario: A parent file with a trailing document separator
+- **GIVEN** `base.yaml++` holds the document `{"x": 1}` followed by a line `---` and nothing else, and `child.yaml++` holds `{"$extends": ["base.yaml++"], "z": 3}`
+- **WHEN** `jq++ child.yaml++` runs
+- **THEN** it prints the single JSON value `{"x": 1, "z": 3}`
+
+#### Scenario: A local node whose text holds two documents
+- **GIVEN** `ln.yaml++` holds `{"$local": {"base.yaml++": "x: 1\n---\ny: 2\n"}, "$extends": ["base.yaml++"]}`
+- **WHEN** `jq++ ln.yaml++` runs
+- **THEN** it reports an error that names the local node `base.yaml++` as holding more than one document, and exits with a non-zero status
