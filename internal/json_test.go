@@ -219,3 +219,64 @@ func TestPathExpressionToPathArray_DotAndEmptyAreTheRootPosition(t *testing.T) {
 		}
 	}
 }
+
+func TestPathExpressionToPathArray_ReadsBracketQuotedKeys(t *testing.T) {
+	for _, c := range []struct {
+		expr string
+		want []any
+	}{
+		{`[""]`, []any{""}},
+		{`["a b"]`, []any{"a b"}},
+		{`[""].x`, []any{"", "x"}},
+		{`.a["b c"][1]`, []any{"a", "b c", 1}},
+		{`["q\"k"]`, []any{`q"k`}},
+		{`["s\\l"]`, []any{`s\l`}},
+		{`["a.b[0]"]`, []any{"a.b[0]"}},
+		{`["]"]`, []any{"]"}},
+	} {
+		got, err := PathExpressionToPathArray(c.expr)
+		if err != nil {
+			t.Fatalf("PathExpressionToPathArray(%q) failed: %v", c.expr, err)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("PathExpressionToPathArray(%q) = %#v, want %#v", c.expr, got, c.want)
+		}
+	}
+}
+
+func TestPathExpressionToPathArray_RejectsMalformedBrackets(t *testing.T) {
+	for _, expr := range []string{`["a"`, `["a"x]`, `[x]`, `["a`, `[1`} {
+		if got, err := PathExpressionToPathArray(expr); err == nil {
+			t.Errorf("PathExpressionToPathArray(%q) = %#v, want an error", expr, got)
+		}
+	}
+}
+
+func TestPathExpression_RoundTrip(t *testing.T) {
+	for _, path := range [][]any{
+		{},
+		{""},
+		{"", "x"},
+		{"a b"},
+		{"a", 0, "b c", 2},
+		{`q"k`},
+		{`s\l`},
+		{`\"`},
+		{"a.b[0]"},
+		{"]["},
+		{"日本"},
+		{"x", ""},
+	} {
+		expr, err := PathArrayToPathExpression(path)
+		if err != nil {
+			t.Fatalf("PathArrayToPathExpression(%#v) failed: %v", path, err)
+		}
+		got, err := PathExpressionToPathArray(expr)
+		if err != nil {
+			t.Fatalf("PathExpressionToPathArray(%q) failed: %v", expr, err)
+		}
+		if !reflect.DeepEqual(got, path) {
+			t.Errorf("round trip of %#v via %q = %#v", path, expr, got)
+		}
+	}
+}
