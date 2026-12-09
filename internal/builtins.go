@@ -158,7 +158,7 @@ func CreateReadFileFunc(self any, currentPath []any, expression string, baseDir 
 		}
 		ret, _, err := ReadFileAsJSONElement(absPath)
 		if err != nil {
-			return err
+			return fmt.Errorf("%v: failed to read file: %s", err, absPath)
 		}
 		return ret
 	}

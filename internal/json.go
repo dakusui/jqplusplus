@@ -147,7 +147,7 @@ func parseYAML(data []byte) (any, *JqModule, error) {
 		case d.Empty:
 			continue
 		case ret != nil:
-			return nil, nil, fmt.Errorf("holds more than one document (document %d is the second one that is not empty); split it into one file per document", d.Number)
+			return nil, nil, fmt.Errorf("the YAML holds more than one document (document %d is the second one that is not empty); split it into one file per document", d.Number)
 		default:
 			ret = d.Value
 		}
