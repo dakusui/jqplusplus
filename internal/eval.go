@@ -168,7 +168,7 @@ func toStringArray(v any) []string {
 // ProcessKeySide evaluates the eval: and raw: keys of every object in obj_, a
 // document whose root may be a value of any kind.
 func ProcessKeySide(obj_ any, ttl int, invocationSpec InvocationSpec, dir string, paths []string) (any, error) {
-	ret := DeepCopyAs(obj_)
+	ret := DeepCopy(obj_)
 	keyHavingPrefixForProcessing := func(path []any) bool {
 		last := path[len(path)-1]
 		switch last.(type) {
