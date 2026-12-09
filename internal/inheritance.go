@@ -45,7 +45,7 @@ func (p *NodePool) resolveRoot(absPath string, ctx *Context, read func() (any, *
 	}
 	obj, ok := v.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("expected JSON object, but got %T(%v): in %s", v, v, absPath)
+		return p.resolveNonObjectRoot(absPath, ctx, v, module)
 	}
 	resolved, err := p.resolveContent(absPath, ctx, Extends, func() (map[string]any, *JqModule, error) {
 		return obj, module, nil
@@ -54,6 +54,29 @@ func (p *NodePool) resolveRoot(absPath string, ctx *Context, read func() (any, *
 		return nil, err
 	}
 	return finishDocument(&Document{Value: DeepCopy(resolved.obj), CompilerOptions: appendModules([]*JqModule{}, resolved.modules)})
+}
+
+// resolveNonObjectRoot resolves v, a root that is not an object, of the file
+// at absPath, pulled into lookup. It has no $local and no file-level
+// inheritance, so its context has no local nodes; only the objects below it
+// can pull in files.
+func (p *NodePool) resolveNonObjectRoot(absPath string, lookup *Context, v any, module *JqModule) (*Document, error) {
+	if err := checkNoNestedLocal(v, nil); err != nil {
+		return nil, err
+	}
+	fileCtx := &Context{
+		id:      p.contexts.intern("file|" + absPath + "|" + lookup.id + "|" + Extends.String()),
+		nodes:   map[string]any{},
+		baseDir: filepath.Dir(absPath),
+		pool:    p,
+	}
+	wrapNames(v, fileCtx, false)
+	v = wrapExpressions(v, fileCtx)
+	modules, err := expandNodeLevelInheritancesIn(v, compilerOptions(module), p, fileCtx)
+	if err != nil {
+		return nil, composeInheritanceResolutionErr(err, "node")
+	}
+	return finishDocument(&Document{Value: DeepCopy(v), CompilerOptions: appendModules([]*JqModule{}, modules)})
 }
 
 func finishDocument(doc *Document) (*Document, error) {
@@ -360,7 +383,7 @@ func (p *NodePool) pullLocalNode(name string, def any, ctx *Context) (map[string
 		}
 		m, ok := v.(map[string]any)
 		if !ok {
-			return nil, nil, fmt.Errorf("expected JSON object, but got %T(%v): in local node %q", v, v, name)
+			return nil, nil, fmt.Errorf("cannot pull in local node %q: its root is %s, but only an object can be pulled in", name, describeKind(v))
 		}
 		if err := checkNoNestedLocal(m, []any{"$local", name}); err != nil {
 			return nil, nil, err
@@ -370,7 +393,7 @@ func (p *NodePool) pullLocalNode(name string, def any, ctx *Context) (map[string
 		obj = m
 		modules = compilerOptions(module)
 	default:
-		return nil, nil, fmt.Errorf("expected JSON object, but got %T(%v): in local node %q", def, def, name)
+		return nil, nil, fmt.Errorf("cannot pull in local node %q: its root is %s, but only an object can be pulled in", name, describeKind(def))
 	}
 	nodeEntryValue, err := resolveBothInheritances(obj, modules, p, ctx)
 	if err != nil {
@@ -551,7 +574,7 @@ func ReadFileAsJSONObject(path string) (map[string]any, *JqModule, error) {
 	}
 	m, ok := ret.(map[string]any)
 	if !ok {
-		return nil, nil, fmt.Errorf("expected JSON object, but got %T(%v): in %s", ret, ret, path)
+		return nil, nil, fmt.Errorf("cannot pull in %s: its root is %s, but only an object can be pulled in", path, describeKind(ret))
 	}
 	return m, jqModuel, nil
 }
@@ -579,6 +602,25 @@ func ReadFileAsJSONElement(path string) (any, *JqModule, error) {
 		return readHOCON(path)
 	default:
 		return nil, nil, fmt.Errorf("unsupported file type: %q (%s)", ft, path)
+	}
+}
+
+// describeKind names the kind of v, as the terminology does: an object, an
+// array, or an atom, with the JSON type of an atom.
+func describeKind(v any) string {
+	switch v.(type) {
+	case map[string]any:
+		return "an object"
+	case []any:
+		return "an array"
+	case nil:
+		return "an atom (null)"
+	case string, ContextString, localSource:
+		return "an atom (string)"
+	case bool:
+		return "an atom (boolean)"
+	default:
+		return "an atom (number)"
 	}
 }
 

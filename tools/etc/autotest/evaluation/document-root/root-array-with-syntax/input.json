@@ -1,0 +1,1 @@
+[{"$extends": ["p.json++"], "x": 2}, "eval:array:$cur", "raw:eval:no", ["eval:number:1+1"], {"eval:string:\"k\"": "v"}]

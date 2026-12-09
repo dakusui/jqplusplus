@@ -150,6 +150,26 @@ An input document cannot see the local nodes or values of the other documents
 of the same input. If one fails, `jq++` names the input and the number of the
 document, after printing the values of the documents before it.
 
+### Documents whose root is not an object
+
+The root of a document may be a value of any kind, not only an object: a
+top-level list, a string, a number, a boolean, or `null`. It means what the
+same value means anywhere else in a document, so objects inside a top-level
+list can use `$extends`, and a top-level `eval:` string is evaluated:
+
+```shell script
+$ echo '"eval:array:[1, 2] | map(. * 10)"' > list.json++
+$ jq++ list.json++
+[
+  10,
+  20
+]
+```
+
+`$local` and `$extends` or `$includes` at the root are keys of a root object,
+so a document whose root is not an object has none of them. A file pulled in
+by `$extends` or `$includes` must still have an object root.
+
 ### YAML in, YAML out with `yq++`
 
 `yq++` is a YAML front-end for `jq++`: it runs `jq++` and emits its output,

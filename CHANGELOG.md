@@ -4,11 +4,15 @@
 
 ### Features
 
+- The root of a JSON++ document may be a value of any kind: an array, a string, a number, a boolean, or `null`, as well as an object ([#159](https://github.com/dakusui/jqplusplus/issues/159), [#54](https://github.com/dakusui/jqplusplus/issues/54)).
+  A root that is not an object means what the same value means at any other position; it has no `$local` and no file-level `$extends` or `$includes`.
+  A YAML stream may hold documents of any kind, and an explicit `null` document is the value `null`, while an empty document is still skipped.
 - New builtins `reflocal` and `reflocalexpr` read the value of a local node from a value-side expression, so local nodes can hold auxiliary values that never reach the output ([#108](https://github.com/dakusui/jqplusplus/issues/108)).
   The name is looked up in the context of the file in which the expression is written, the value is evaluated once for each context, and a local node's expressions cannot use `$cur`, `$curexpr`, `parent`, or `reftag`.
 
 ### Compatibility
 
+- A file or local node pulled in by `$extends` or `$includes` whose root is not an object is still an error; the message now names it and the kind of its root.
 - **BREAKING** The path of the root position is written `.`: `topathexpr([])` returns `"."` instead of `""`, `topatharray(".")` returns `[]` instead of `null`, and diagnostics name the root as `.` ([#159](https://github.com/dakusui/jqplusplus/issues/159)).
   An expression that builds a path by appending to `topathexpr(parent)` at a top-level key, such as `topathexpr(parent) + ".b"`, now yields `..b`; build the path as an array and convert it once, as in `topathexpr(parent + ["b"])`.
   The empty key is now written `[""]`, so it can no longer be mistaken for the root.

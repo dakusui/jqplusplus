@@ -11,10 +11,10 @@
 
 ## 3. Accept roots of any kind
 
-- [ ] 3.1 Add autotest cases for each remaining scenario in `specs/expression-evaluation/document-root/spec.md`, and for the requirements "An input document may have a root of any kind" and "A failing input document is named in the error" in `specs/commands/input-documents/spec.md`; replace the case `input-documents/second-document-not-a-mapping`; verify the new positive cases fail on the code of phase 2
-- [ ] 3.2 Make `resolveRoot` accept a root of any kind (Decision 1) and `parseYAMLDocuments` decode documents of any kind (Decision 5); verify `make test`, `make build`, and `tools/bin/autotest` pass
-- [ ] 3.3 Add autotest cases for the requirement "A pulled-in file or local node has an object root", reword the error (Decision 3), and update `inheritance/nodelevel/negative`; verify `tools/bin/autotest` passes
-- [ ] 3.4 Update the README where it says the input must be an object, and add the change to `CHANGELOG.md`
+- [x] 3.1 Add autotest cases for each remaining scenario in `specs/expression-evaluation/document-root/spec.md`, and for the requirements "An input document may have a root of any kind" and "A failing input document is named in the error" in `specs/commands/input-documents/spec.md`; replace the case `input-documents/second-document-not-a-mapping`; verify the new positive cases fail on the code of phase 2
+- [x] 3.2 Make `resolveRoot` accept a root of any kind (Decision 1) and `parseYAMLDocuments` decode documents of any kind (Decision 5); verify `make test`, `make build`, and `tools/bin/autotest` pass
+- [x] 3.3 Add autotest cases for the requirement "A pulled-in file or local node has an object root", reword the error (Decision 3), and update `inheritance/nodelevel/negative`; verify `tools/bin/autotest` passes
+- [x] 3.4 Document roots that are not objects in the README (it said nowhere that the input must be an object, so a new section explains them), and add the change to `CHANGELOG.md`
 
 ## 4. `yq++` emits values of every kind
 

@@ -1,0 +1,3 @@
+- name: Example
+  yaml: |
+    foo: bar
