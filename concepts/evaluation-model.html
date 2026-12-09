@@ -465,7 +465,7 @@ Each stage reads from the result of the previous one; no stage revisits earlier 
 </div>
 <div class="imageblock">
 <div class="content">
-<img src="diag-ditaa-md5-94149e21728cef17a84f8af3d911b223.png" alt="Diagram" width="1290" height="938">
+<img src="diag-ditaa-md5-3e980c7a3a984432e0952b58be6220d5.png" alt="Diagram" width="1290" height="938">
 </div>
 </div>
 <div class="paragraph">
@@ -486,19 +486,96 @@ Any <code>eval:</code> expression in a file that includes such a <code>.jq</code
 <div class="paragraph">
 <p>Files with no extension or with <code>.json&#43;&#43;</code>, <code>.yaml&#43;&#43;</code>, <code>.toml&#43;&#43;</code>, <code>.json5&#43;&#43;</code>, <code>.conf&#43;&#43;</code>, or <code>.hocon&#43;&#43;</code> are treated the same as their base format.</p>
 </div>
+<div class="paragraph">
+<p><strong>Input documents</strong></p>
+</div>
+<div class="paragraph">
+<p>An input is split into <a href="terminology.html">input documents</a> before anything else.
+A YAML input may hold several documents separated by <code>---</code>; every non-empty one becomes an input document, in order.
+An empty document, such as the one after a trailing <code>---</code> or one holding only comments, is skipped.
+A YAML input with no non-empty document is one input document whose value is an empty object, and an input in any other format is exactly one input document.</p>
+</div>
+<div class="paragraph">
+<p>Each input document then goes through Stages 2 to 7 on its own, as if it were a separate input file.
+It sees none of the local nodes or values of the other input documents of the same input, and nothing resolved for one of them is reused for another.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre> bundle.yaml++                                   standard output
++---------------------+
+| kind: Deployment    | -- input document 1 --&gt; Stages 2-7 --&gt; value 1
+| ---                 |
+| # only a comment    | -- empty, skipped
+| ---                 |
+| kind: Service       | -- input document 2 --&gt; Stages 2-7 --&gt; value 2
+| ---                 | -- empty, skipped
++---------------------+</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>When an input document fails, the error names the input and the number of the document, counted over every document of the input, empty ones included.</p>
+</div>
+<div class="paragraph">
+<p>A file or a local node pulled in by <code>$extends</code> or <code>$includes</code> is not split: it must hold at most one non-empty document, and one with more is an error.
+One with no non-empty document contributes an empty object.</p>
+</div>
+<div class="paragraph">
+<p><strong>Document root</strong></p>
+</div>
+<div class="paragraph">
+<p>The root of an input document may be a value of any kind: an object, an array, a string, a number, a boolean, or <code>null</code>.
+The root is a <a href="terminology.html">position</a> like any other, the <em>root position</em>, and a root that is not an object means exactly what the same value means at any other position.
+What each stage does with the root depends on its kind:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre> stage                      object root           array root             string root            number, boolean, null root
+ -------------------------  --------------------  ---------------------  ---------------------  --------------------------
+ 2  file-level inheritance  $extends, $includes   none: no root keys     none: no root keys     none: no root keys
+                            at the root
+ 3  scope of local nodes    $local at the root    empty                  empty                  empty
+ 4  node-level inheritance  objects below the     objects below the      none                   none
+                            root                  root
+ 5  key-side evaluation     keys of the root and  keys of objects below  none                   none
+                            of objects below it   the root
+ 6  value-side evaluation   each member at its    each element at its    eval: runs, raw: is    the value itself
+                            own position          own position           stripped
+ 7  output                  the value of the root position, whatever its kind</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A document whose root is not an object therefore has no local nodes and no file-level inheritance, so its names are looked up only as files.
+Nor does its root bring any jq module.
+The jq modules an expression can call are those that the objects in the document pull in by node-level inheritance; as in a document whose root is an object, every expression of the document can call them, wherever it is.
+This follows from where the keys that bring them are written; it is not a restriction added on top.</p>
+</div>
+<div class="paragraph">
+<p>An empty document is skipped, but a YAML document holding an explicit <code>null</code>, written <code>null</code> or <code>~</code>, is an input document whose value is <code>null</code>.</p>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_stage_2_file_level_inheritance">Stage 2 — File-level inheritance</h4>
 <div class="paragraph">
 <p><code>$extends</code> and <code>$includes</code> at the root of the current object are resolved.
+When the root of the document is not an object, there is nothing to resolve, and this stage and Stage 3 do nothing.
 Both directives are handled by the same underlying merge engine; the difference is in merge direction.</p>
 </div>
 <div class="paragraph">
 <p><strong>Resolving parents</strong></p>
 </div>
 <div class="paragraph">
-<p>For each filename listed in <code>$extends</code> or <code>$includes</code>, <code>jq&#43;&#43;</code> resolves the file against the search path (current file&#8217;s directory → local node search paths → <code>JF_PATH</code>), then recursively applies the full pipeline (stages 1–4) to that parent file.
-The result is cached in a <em>node pool</em> so that each file is evaluated at most once per <code>jq&#43;&#43;</code> invocation, even when it is referenced from multiple places.</p>
+<p>Before anything else, the <code>$local</code> object at the root of the file is taken out of it, so that it never merges as content.
+A <code>$local</code> key anywhere else is an error.</p>
+</div>
+<div class="paragraph">
+<p>For each name listed in <code>$extends</code> or <code>$includes</code>, <code>jq&#43;&#43;</code> first looks for a local node with that name, as Stage 3 describes, and otherwise resolves the name as a file against the search path (current file&#8217;s directory → <code>JF_PATH</code>).
+It then recursively applies the full pipeline (stages 1–4) to that parent, in the context described in Stage 3.
+The result is cached in a <em>node pool</em> so that each file is evaluated at most once per context, even when it is referenced from multiple places.</p>
+</div>
+<div class="paragraph">
+<p>A file or a local node that is pulled in must have an object root as it is written.
+A merge is defined only between values of the same <a href="terminology.html">kind</a> (<a href="design-principles.html">Principle 4</a>), so pulling a file whose root is an array or an atom into an object is an error that names the file or local node and the kind of its root.
+The kind is decided before any expression is evaluated: a file whose root is the string <code>"eval:object:&#8230;&#8203;"</code> is a string here, not the object it would evaluate to.</p>
 </div>
 <div class="paragraph">
 <p>Circular inheritance chains are detected by tracking visited absolute paths.
@@ -561,36 +638,58 @@ In other words, <code>$includes</code> fragments override everything that <code>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_stage_3_materialize_local_nodes">Stage 3 — Materialize local nodes</h4>
+<h4 id="_stage_3_scope_of_local_nodes">Stage 3 — Scope of local nodes</h4>
 <div class="paragraph">
-<p>Objects defined under the <code>$local</code> key are extracted and written as individual files in a temporary <em>session directory</em> that is created fresh for each top-level <code>jq&#43;&#43;</code> invocation.
-Each local node name becomes its own file (e.g. <code>BaseThing</code> becomes a file <code>BaseThing</code> with no extension, treated as JSON).</p>
+<p>A <em>local node</em> is an entry of the <code>$local</code> object at the root of a file.
+Local nodes never appear in the output.
+A document whose root is not an object has no <code>$local</code> object, and its scope is empty.
+Which local nodes a name can refer to is decided by <a href="design-principles.html">Principle 6, Pull-Chain Scope</a>; this stage is where <code>jq&#43;&#43;</code> applies it.</p>
 </div>
 <div class="paragraph">
-<p>The session directory is placed on the front of the search path for the duration of processing.
-This is what allows local node names to be used in <code>$extends</code> and <code>$includes</code> by bare name: they resolve against the session directory first.
-Local node scope is tied to the file that defined them—specifically to the object tree rooted at that file—so local nodes from a parent are visible inside nodes that extend that parent, but not from unrelated sibling nodes.</p>
+<p>The <em>scope</em> of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.
+A file pulled in at a nested node adds nothing to the scope, so names written inside that node cannot use its local nodes; to use them, pull the file in at the root.
+The <em>context</em> of a file is its scope combined with the context of the puller, and it is what every name written in the file is looked up in: names in <code>$extends</code> and <code>$includes</code> below the root, and names given to <code>reflocal</code> in the file&#8217;s expressions.
+Names at the root of the file are looked up while its scope is still being built, in the file&#8217;s own local nodes combined with the puller&#8217;s context, so they never see what the files pulled in at the root bring.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>                 pulled in through $extends      pulled in through $includes
+
+higher           puller's context                pulled file's scope
+  ^                 |   merged over                 |   merged over
+  |                 v                               v
+lower            pulled file's scope             puller's context
+
+pulled file's scope = $extends parents' scopes &lt; its own $local &lt; $includes fragments' scopes</code></pre>
+</div>
 </div>
 <div class="paragraph">
-<p>The <code>$local</code> key is removed from the object before further processing.
-At the end of the invocation, the session directory is deleted.</p>
+<p>Local nodes with the same name merge as content does, so a puller can override part of a local node that a file it pulls in uses, and the override reaches every structure and expression of that file that uses the local node.</p>
+</div>
+<div class="paragraph">
+<p>A file pulled in at several pulling nodes is resolved once for each context, so the same name in it can refer to different local nodes at different places.
+Each string that depends on a context, an <code>$extends</code> or <code>$includes</code> entry below the root or a value-side <code>eval:</code> expression, keeps the context of the file it was written in when values are merged.</p>
+</div>
+<div class="paragraph">
+<p>Inside the definition of a local node, the local node&#8217;s own name is a circular reference and is reported as an error.</p>
 </div>
 </div>
 <div class="sect3">
 <h4 id="_stage_4_node_level_inheritance">Stage 4 — Node-level inheritance</h4>
 <div class="paragraph">
-<p>After file-level inheritance is settled, the entire object is scanned for nested objects that themselves contain <code>$extends</code> or <code>$includes</code> keys.
+<p>After file-level inheritance is settled, the entire document is scanned for objects that themselves contain <code>$extends</code> or <code>$includes</code> keys.
 These are resolved in <em>outermost-first</em> order: a node at depth 1 is processed before a node at depth 2 that might be contained within it.</p>
 </div>
 <div class="paragraph">
-<p>The same merge engine, search path, caching, and circular-reference detection used in stage 3 apply here too.
-Node-level inheritance therefore has exactly the same semantics as file-level inheritance; only the scope differs.</p>
+<p>The same merge engine, name lookup, caching, and circular-reference detection used in stage 2 apply here too.
+A name at a nested node is looked up in the context of the file in which the node is written.
+Node-level inheritance therefore has exactly the same semantics as file-level inheritance; only the place of the pulling node differs.</p>
 </div>
 </div>
 <div class="sect3">
 <h4 id="_stage_5_key_side_evaluation">Stage 5 — Key-side evaluation</h4>
 <div class="paragraph">
-<p>All keys in the resolved object that start with <code>eval:</code> or <code>raw:</code> are processed.</p>
+<p>All keys in the resolved document that start with <code>eval:</code> or <code>raw:</code> are processed.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -612,7 +711,8 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 <div class="sect3">
 <h4 id="_stage_6_value_side_evaluation">Stage 6 — Value-side evaluation</h4>
 <div class="paragraph">
-<p>All string values in the object that start with <code>eval:</code> or <code>raw:</code> are evaluated, each at its own <em>position</em>, the path at which it appears in the composed document.</p>
+<p>All string values in the document that start with <code>eval:</code> or <code>raw:</code> are evaluated, each at its own <em>position</em>, the path at which it appears in the composed document.
+The root of the document is the <a href="terminology.html">root position</a>, whose path array is <code>[]</code> and whose path expression is <code>.</code>; evaluation starts there, whatever the kind of the root.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -623,7 +723,7 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 <p>An <code>eval:</code> value is compiled and executed as a jq expression.
 Its input (<code>.</code>) is the document as structural composition and key-side evaluation left it, before any value-side evaluation; reading <code>.x</code> therefore yields <code>.x</code> as written, which may be an unevaluated <code>eval:</code> string.
 To obtain the value <code>.x</code> has in the output, use a reference such as <code>ref(["x"])</code>.
-The expression has access to the builtin variables <code>$cur</code> and <code>$curexpr</code>, which hold its position, and to the JSON&#43;&#43; builtin functions (<code>ref</code>, <code>refexpr</code>, <code>reftag</code>, <code>parent</code>, <code>parentof</code>, <code>topatharray</code>, <code>topathexpr</code>, <code>readfile</code>).</p>
+The expression has access to the builtin variables <code>$cur</code> and <code>$curexpr</code>, which hold its position, and to the JSON&#43;&#43; builtin functions (<code>ref</code>, <code>refexpr</code>, <code>reftag</code>, <code>reflocal</code>, <code>reflocalexpr</code>, <code>parent</code>, <code>parentof</code>, <code>topatharray</code>, <code>topathexpr</code>, <code>readfile</code>).</p>
 </li>
 </ul>
 </div>
@@ -655,14 +755,22 @@ The remainder of a <code>raw:</code> value is final in the same way.
 This keeps data obtained by a reference as data: if <code>.a</code> is the escaped value <code>raw:eval:not</code>, both <code>.a</code> and <code>ref(["a"])</code> are the string <code>eval:not</code>.</p>
 </div>
 <div class="paragraph">
-<p>Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions involved.</p>
+<p><code>reflocal</code> returns the value of a local node, found in the context of the file in which the expression is written.
+The value is evaluated once for each context, by the same procedure, and its result is final.
+A local node has no position, so its expressions cannot use <code>$cur</code>, <code>$curexpr</code>, <code>parent</code>, or <code>reftag</code>.
+<code>reflocal</code> cannot be used on the key side.</p>
+</div>
+<div class="paragraph">
+<p>Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions and local nodes involved.</p>
 </div>
 </div>
 <div class="sect3">
 <h4 id="_stage_7_output">Stage 7 — Output</h4>
 <div class="paragraph">
-<p>The fully resolved <code>map[string]any</code> object is serialised to JSON with two-space indentation and written to standard output.
+<p>The value of the root position is serialised to JSON with two-space indentation and written to standard output.
 When multiple input files are provided on the command line, each is processed independently and its output is written in order.
+The output of <code>jq&#43;&#43;</code> is therefore a stream of JSON values: one per input document, in the order of the input documents within an input and of the inputs on the command line.
+Processing stops at the first input document that fails, after the values of the input documents before it have been written, and <code>jq&#43;&#43;</code> exits with a non-zero status.
 When no file arguments are given, <code>jq&#43;&#43;</code> reads from standard input, writing the input to a temporary file first (since the inheritance resolution needs a filesystem path to anchor relative file references).</p>
 </div>
 <hr>
@@ -676,16 +784,13 @@ Its two main responsibilities are:</p>
 </div>
 <div class="paragraph">
 <p><strong>Caching.</strong>
-A <code>NodeEntryKey</code> (base directory + filename) maps to a <code>NodeEntryValue</code> (resolved object + accumulated jq modules).
-The first time a file is requested, it is fully resolved through stages 1–4 and the result is stored.
-Subsequent requests for the same file return the cached result directly, avoiding redundant work and ensuring consistent results when the same file is extended from multiple places.</p>
+A file and the context it is pulled into map to the resolved object and its accumulated jq modules.
+The first time a file is requested in a context, it is fully resolved through stages 1–4 and the result is stored.
+Subsequent requests for the same file in an equal context return the cached result directly, avoiding redundant work.</p>
 </div>
 <div class="paragraph">
-<p><strong>Search path management.</strong>
-The node pool maintains a stack of local node directories.
-When a file is entered for processing, its session-local node directory is pushed onto the stack.
-When processing returns from that file, the directory is popped.
-The full search path at any point is: current file&#8217;s base directory + local node directory stack + <code>JF_PATH</code> entries.</p>
+<p><strong>Name lookup.</strong>
+A name is looked up first among the local nodes of the context, which are kept in memory, then as a file in the current file&#8217;s base directory and the <code>JF_PATH</code> entries.</p>
 </div>
 </div>
 <div class="sect2">
@@ -717,7 +822,7 @@ This follows the <a href="design-principles.html">same-kind merge principle</a>:
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-06 10:54:11 UTC
+Last updated 2026-12-09 10:48:29 UTC
 </div>
 </div>
 </body>

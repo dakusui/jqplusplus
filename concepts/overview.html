@@ -681,6 +681,15 @@ foo_database:
 <pre class="highlight"><code class="language-shell script" data-lang="shell script">$ yq . -j in.yaml | jq++ | yq . -y</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p><code>yq&#43;&#43;</code>, the YAML front end of <code>jq&#43;&#43;</code>, does the same in one command: it emits as YAML exactly the value that <code>jq&#43;&#43;</code> produces, and adds, drops, or renames nothing.</p>
+</div>
+<div class="paragraph">
+<p>A YAML file may hold several documents separated by <code>---</code>, as a Kubernetes bundle of a <code>Deployment</code> and a <code>Service</code> does.
+<code>jq&#43;&#43;</code> evaluates each of them as a separate <a href="terminology.html">input document</a> and prints one JSON value per input document, and <code>yq&#43;&#43;</code> emits them as a YAML stream of the same number of documents, in the same order.
+The same holds for several input files given on the command line.
+A value that is needed only while expressions are evaluated belongs in a <a href="terminology.html">local node</a> (<code>$local</code>), which never reaches the output and is read with <code>reflocal</code>, rather than in an ordinary field marked as auxiliary by its name: a name cannot tell such a field from data.</p>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_hocon">HOCON?</h3>
@@ -761,7 +770,7 @@ If you use jq++ for the “structure and value resolution” step and keep JSON 
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-06 10:54:11 UTC
+Last updated 2026-12-09 10:48:29 UTC
 </div>
 </div>
 </body>

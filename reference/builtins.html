@@ -478,7 +478,7 @@ Use with <code>parent</code>, <code>parentof</code>, <code>ref</code>, or <code>
 </dd>
 <dt class="hdlist1"><strong>$curexpr</strong></dt>
 <dd>
-<p>The current path as a path expression string (e.g. <code>".foo.bar[0]"</code>).
+<p>The current path as a path expression string (e.g. <code>".foo.bar[0]"</code>); at the <a href="../concepts/terminology.html">root position</a> it is <code>"."</code>.
 Available only when evaluating a <strong>value</strong>; not set when evaluating a key.
 Useful for debugging or when you need the path in string form.</p>
 </dd>
@@ -500,7 +500,7 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>topatharray(path_expression_string)</code></p>
 </div>
 <div class="paragraph">
-<p>Converts a path expression string (e.g. <code>".foo.bar[0]"</code>) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). Useful for manipulating paths programmatically and passing them to <code>ref</code> or <code>parentof</code>.</p>
+<p>Converts a path expression string (e.g. <code>".foo.bar[0]"</code>) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). The path expression <code>.</code> (or the empty string) is the <a href="../concepts/terminology.html">root position</a>, and converts to <code>[]</code>. Useful for manipulating paths programmatically and passing them to <code>ref</code> or <code>parentof</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/topatharray/input.json</code></p>
@@ -530,7 +530,7 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>topathexpr(path_array)</code></p>
 </div>
 <div class="paragraph">
-<p>Converts a path array (slice of keys and indices) into a path expression string (e.g. <code>".foo.bar[0]"</code>). Non-alphanumeric keys are quoted in bracket notation.</p>
+<p>Converts a path array (slice of keys and indices) into a path expression string (e.g. <code>".foo.bar[0]"</code>). Non-alphanumeric keys, and the empty key, are quoted in bracket notation. The empty path array <code>[]</code>, the <a href="../concepts/terminology.html">root position</a>, converts to <code>"."</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/topathexpr/input.json</code></p>
@@ -751,6 +751,73 @@ Used to implement “tagged” reference points in the tree.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_reflocal">reflocal</h4>
+<div class="paragraph">
+<p><strong>Signature:</strong> <code>reflocal(path_array)</code> or <code>reflocal(path_expression_string)</code></p>
+</div>
+<div class="paragraph">
+<p>Returns the value of a local node, an entry of the <code>$local</code> object at the root of a file.
+The first element of the path, or the first segment of the path expression, is the name of the local node; the rest of the path selects a value inside it.
+With a string, <code>reflocal</code> is the same as <code>reflocalexpr</code>.</p>
+</div>
+<div class="paragraph">
+<p>Local nodes never appear in the output, so they hold <em>auxiliary values</em>: data that expressions need but downstream tools must not see.</p>
+</div>
+<div class="paragraph">
+<p>The name is looked up in the context of the file in which the expression is written, as <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines.
+A file that pulls in another file through <code>$extends</code> can therefore override a local node that the other file&#8217;s expressions use.
+A function in a jq module uses the context of the expression that calls it.</p>
+</div>
+<div class="paragraph">
+<p>The value of a local node is evaluated once for each context, and the result is final and copied, like the result of <code>ref</code>.
+A local node has no position, so its expressions cannot use <code>$cur</code>, <code>$curexpr</code>, <code>parent</code>, or <code>reftag</code>; <code>parentof</code> with an explicit path and <code>ref</code> with a path from the root can be used.
+<code>readfile</code> in a local node resolves a filename as it does at any position.
+A name or path that is not found is an error, which <code>try &#8230;&#8203; catch</code> can turn into a default; a value of <code>null</code> is found.
+<code>reflocal</code> cannot be used in a key.</p>
+</div>
+<div class="paragraph">
+<p><strong>Example:</strong> <code>examples/builtins/reflocal/input.json</code></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+  "$local": {
+    "db": {
+      "host": "db.example.com",
+      "port": 5432
+    }
+  },
+  "url": "eval:string:\"postgres://\" + reflocal([\"db\", \"host\"]) + \":\" + (reflocal(\".db.port\") | tostring)",
+  "pool": {
+    "port": "eval:number:reflocalexpr(\".db.port\")"
+  }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Result:</strong> the values are computed from the local node <code>db</code>, which does not appear in the output:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+  "pool": {
+    "port": 5432
+  },
+  "url": "postgres://db.example.com:5432"
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_reflocalexpr">reflocalexpr</h4>
+<div class="paragraph">
+<p><strong>Signature:</strong> <code>reflocalexpr(path_expression_string)</code></p>
+</div>
+<div class="paragraph">
+<p>Like <code>reflocal</code>, but takes only a path expression string (e.g. <code>".db.host"</code>), whose first segment is the name of the local node.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_reusing_a_structure">Reusing a structure</h4>
 <div class="paragraph">
 <p>A reference returns a value; it does not reuse the expressions of its target.
@@ -844,7 +911,7 @@ To bring in a file whose expressions should be evaluated, use <code>$extends</co
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-06 10:54:11 UTC
+Last updated 2026-12-09 10:48:29 UTC
 </div>
 </div>
 </body>

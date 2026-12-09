@@ -446,8 +446,10 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_inheritance_extends">Inheritance (<code>$extends</code>)</a></li>
 <li><a href="#_array_composition">Array Composition</a></li>
 <li><a href="#_inclusion_includes">Inclusion (<code>$includes</code>)</a></li>
+<li><a href="#_local_nodes_local">Local Nodes (<code>$local</code>)</a></li>
 <li><a href="#_expression_evaluation_eval">Expression Evaluation (<code>eval:</code>)</a></li>
 <li><a href="#_escaping_meta_keywords_raw">Escaping Meta Keywords (<code>raw:</code>)</a></li>
+<li><a href="#_input_documents">Input Documents</a></li>
 </ul>
 </li>
 </ul>
@@ -611,6 +613,45 @@ The full priority order from highest to lowest is:</p>
 </div>
 </div>
 <div class="sect2">
+<h3 id="_local_nodes_local">Local Nodes (<code>$local</code>)</h3>
+<div class="paragraph">
+<p><strong>Local nodes</strong> are named values kept out of the output, which other parts of the document can pull in or read.
+Which local nodes a name refers to is defined by <a href="design-principles.html">Principle 6, Pull-Chain Scope</a>.</p>
+</div>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><strong>Local node</strong></dt>
+<dd>
+<p>A local node is an entry of the <code>$local</code> object at the root of a file; its name can be used in <code>$extends</code> and <code>$includes</code> like a file name, and its value can be read with <code>reflocal</code>.</p>
+</dd>
+<dt class="hdlist1"><strong>Pull in</strong></dt>
+<dd>
+<p>A file pulls in another file or a local node when it names it in <code>$extends</code> or <code>$includes</code>.</p>
+</dd>
+<dt class="hdlist1"><strong>Puller</strong></dt>
+<dd>
+<p>The puller is the file that names the file or local node it pulls in.</p>
+</dd>
+<dt class="hdlist1"><strong>Pulling node</strong></dt>
+<dd>
+<p>The pulling node is the node that holds the <code>$extends</code> or <code>$includes</code>: the root of the puller for a file-level pull, or a node inside it for a node-level pull.</p>
+</dd>
+<dt class="hdlist1"><strong>Sibling</strong></dt>
+<dd>
+<p>Siblings are files pulled in at the same pulling node.</p>
+</dd>
+<dt class="hdlist1"><strong>Scope</strong></dt>
+<dd>
+<p>The scope of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.</p>
+</dd>
+<dt class="hdlist1"><strong>Context</strong></dt>
+<dd>
+<p>The context of a file is the set of local nodes that names written in that file can refer to: its scope, combined with the context of its puller computed without the files pulled in at the same pulling node.</p>
+</dd>
+</dl>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_expression_evaluation_eval">Expression Evaluation (<code>eval:</code>)</h3>
 <div class="paragraph">
 <p><strong>Expression evaluation</strong> is the mechanism by which string values or keys prefixed with <code>eval:</code> are replaced by the result of evaluating the suffix as a jq expression.
@@ -633,6 +674,10 @@ When a key expression evaluates to an array of strings, one key–value pair is 
 <dt class="hdlist1"><strong>Position</strong></dt>
 <dd>
 <p>A position is the path at which a value appears in the composed document; an expression is evaluated at its own position, which <code>$cur</code> holds.</p>
+</dd>
+<dt class="hdlist1"><strong>Root position</strong></dt>
+<dd>
+<p>The root position is the position of the root of a document, which may be a value of any kind; its path array is <code>[]</code> and its path expression is <code>.</code>.</p>
 </dd>
 <dt class="hdlist1"><strong>Reference</strong></dt>
 <dd>
@@ -661,12 +706,28 @@ In practice, jq&#43;&#43; keeps inheritance-time control keywords in the <code>$
 </div>
 </div>
 </div>
+<div class="sect2">
+<h3 id="_input_documents">Input Documents</h3>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><strong>Input document</strong></dt>
+<dd>
+<p>An input document is one value that an input given to <code>jq&#43;&#43;</code> holds, evaluated as a JSON&#43;&#43; document of its own.
+A YAML input holds one input document per non-empty YAML document, separated by <code>---</code>; any other input holds exactly one.</p>
+</dd>
+<dt class="hdlist1"><strong>Empty document</strong></dt>
+<dd>
+<p>An empty document is a YAML document that holds no node, such as the one after a trailing <code>---</code> or one holding only comments; it is not an input document.</p>
+</dd>
+</dl>
+</div>
+</div>
 </div>
 </div>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-06 10:54:11 UTC
+Last updated 2026-12-09 10:48:29 UTC
 </div>
 </div>
 </body>

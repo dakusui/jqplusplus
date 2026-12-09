@@ -510,7 +510,7 @@ body {font-family: Arial;}
 <h2 id="_design_principles">Design Principles</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>JSON++ was designed around five principles.</p>
+<p>JSON++ was designed around six principles.</p>
 </div>
 <div class="sect2">
 <h3 id="_principle_1_completeness_and_compatibility">Principle 1 — Completeness and Compatibility</h3>
@@ -520,6 +520,7 @@ An important property of JSON++ is that it does not restrict the space of config
 The <code>jq++</code> evaluation function maps JSON++ documents to ordinary JSON documents.
 For any valid JSON document <em>J</em>, there exists a JSON++ document <em>X</em> such that jq++(<em>X</em>) = <em>J</em>.
 In other words, the evaluation function is surjective onto JSON.
+This holds at the root as well: the root of a JSON++ document is a <a href="terminology.html">position</a> like any other and may be of any kind, so <em>J</em> need not be an object.
 This property ensures that JSON++ can generate any configuration expected by downstream systems, allowing <code>jq++</code> to be introduced as a pre-processing step without reducing expressiveness.</p>
 </div>
 <div class="paragraph">
@@ -546,6 +547,11 @@ In practice this means that JSON++ concepts naturally extend to JSON-compatible 
 </div>
 <div class="paragraph">
 <p>This also implies that the same extension concept naturally applies to other JSON-compatible formats such as YAML.</p>
+</div>
+<div class="paragraph">
+<p>A surface syntax that carries several values in one input maps onto the JSON data model as several values, not as one.
+A YAML stream of several documents is a sequence of <a href="terminology.html">input documents</a>, each of which is a JSON++ document of its own and is evaluated to its own JSON value.
+No input document is dropped, and none sees the content of another.</p>
 </div>
 </div>
 <div class="sect2">
@@ -623,6 +629,73 @@ In JSON++ it is expressed with structural composition: the expressions of an obj
 jq++ meets it by evaluating each position on demand, the first time its value is needed, and remembering the result.</p>
 </div>
 </div>
+<div class="sect2">
+<h3 id="_principle_6_pull_chain_scope">Principle 6 — Pull-Chain Scope</h3>
+<div class="paragraph">
+<p><strong>A file sees what it defines, what it inherits, and what the files that pulled it in can see, but never what arrived alongside it:</strong>
+A <em>local node</em> is an entry of the <code>$local</code> object at the root of a file.
+Its name can be used in <code>$extends</code> and <code>$includes</code> like a file name, and its value can be read in an expression with <code>reflocal</code>.
+A file <em>pulls in</em> another file when it names it in <code>$extends</code> or <code>$includes</code>.
+The file that names it is the <em>puller</em>, and the node that holds the <code>$extends</code> or <code>$includes</code> is the <em>pulling node</em>.
+Files pulled in at the same pulling node are <em>siblings</em>.</p>
+</div>
+<div class="paragraph">
+<p>The <em>scope</em> of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as the file’s content.
+The <em>context</em> of a file is the set of local nodes that names written in that file can refer to:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The context of the file that is run is its scope.</p>
+</li>
+<li>
+<p>The context of a file that is pulled in is its scope combined with the puller’s context, where the puller’s context is computed without the files pulled in at the same pulling node.
+Where both define a name, the precedence follows content: through <code>$extends</code> the puller’s local node wins, and through <code>$includes</code> the pulled file’s local node wins.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The rule is the same for file-level and node-level pulls, and for every way of naming a local node.
+An expression is written in a file like any other value, so <code>reflocal</code> finds a name in the context of the file in which the expression is written, wherever the expression lands.
+A function in a jq module is treated as pulled in by the expression that calls it.</p>
+</div>
+<div class="paragraph">
+<p>An override in a file therefore reaches the structures and expressions it inherits, as an override in a subclass reaches the methods of its superclass that use it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>a.json++   {"$local": {"db": {"host": "a-db", "port": 5432}},
+            "conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++"],
+            "$local": {"db": {"host": "r-db"}}}
+
+output of r.json++   {"conn": {"host": "r-db", "port": 5432}}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Siblings, on the other hand, never see each other’s local nodes, so the meaning of a file never depends on which files are pulled in next to it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>a.json++   {"$local": {"db": {"host": "a-db"}}}
+
+b.json++   {"conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++", "b.json++"]}
+
+output of r.json++   error: db is not found</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The exclusion applies to the pulling node, not to the file.
+A file pulled in at several pulling nodes has one context for each, and every value keeps the context of the route by which it arrived.</p>
+</div>
+<div class="paragraph">
+<p>Principle 5 fixes where an expression is evaluated, and this principle fixes which local nodes a name refers to.
+Both are decided by how the document is composed, never by the order in which files are read or expressions are evaluated.</p>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -647,7 +720,7 @@ Each stage reads from the result of the previous one; no stage revisits earlier 
 </div>
 <div class="imageblock">
 <div class="content">
-<img src="diag-ditaa-md5-94149e21728cef17a84f8af3d911b223.png" alt="Diagram" width="1290" height="938"/>
+<img src="diag-ditaa-md5-3e980c7a3a984432e0952b58be6220d5.png" alt="Diagram" width="1290" height="938"/>
 </div>
 </div>
 <div class="paragraph">
@@ -668,19 +741,96 @@ Any <code>eval:</code> expression in a file that includes such a <code>.jq</code
 <div class="paragraph">
 <p>Files with no extension or with <code>.json++</code>, <code>.yaml++</code>, <code>.toml++</code>, <code>.json5++</code>, <code>.conf++</code>, or <code>.hocon++</code> are treated the same as their base format.</p>
 </div>
+<div class="paragraph">
+<p><strong>Input documents</strong></p>
+</div>
+<div class="paragraph">
+<p>An input is split into <a href="terminology.html">input documents</a> before anything else.
+A YAML input may hold several documents separated by <code>---</code>; every non-empty one becomes an input document, in order.
+An empty document, such as the one after a trailing <code>---</code> or one holding only comments, is skipped.
+A YAML input with no non-empty document is one input document whose value is an empty object, and an input in any other format is exactly one input document.</p>
+</div>
+<div class="paragraph">
+<p>Each input document then goes through Stages 2 to 7 on its own, as if it were a separate input file.
+It sees none of the local nodes or values of the other input documents of the same input, and nothing resolved for one of them is reused for another.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre> bundle.yaml++                                   standard output
++---------------------+
+| kind: Deployment    | -- input document 1 --&gt; Stages 2-7 --&gt; value 1
+| ---                 |
+| # only a comment    | -- empty, skipped
+| ---                 |
+| kind: Service       | -- input document 2 --&gt; Stages 2-7 --&gt; value 2
+| ---                 | -- empty, skipped
++---------------------+</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>When an input document fails, the error names the input and the number of the document, counted over every document of the input, empty ones included.</p>
+</div>
+<div class="paragraph">
+<p>A file or a local node pulled in by <code>$extends</code> or <code>$includes</code> is not split: it must hold at most one non-empty document, and one with more is an error.
+One with no non-empty document contributes an empty object.</p>
+</div>
+<div class="paragraph">
+<p><strong>Document root</strong></p>
+</div>
+<div class="paragraph">
+<p>The root of an input document may be a value of any kind: an object, an array, a string, a number, a boolean, or <code>null</code>.
+The root is a <a href="terminology.html">position</a> like any other, the <em>root position</em>, and a root that is not an object means exactly what the same value means at any other position.
+What each stage does with the root depends on its kind:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre> stage                      object root           array root             string root            number, boolean, null root
+ -------------------------  --------------------  ---------------------  ---------------------  --------------------------
+ 2  file-level inheritance  $extends, $includes   none: no root keys     none: no root keys     none: no root keys
+                            at the root
+ 3  scope of local nodes    $local at the root    empty                  empty                  empty
+ 4  node-level inheritance  objects below the     objects below the      none                   none
+                            root                  root
+ 5  key-side evaluation     keys of the root and  keys of objects below  none                   none
+                            of objects below it   the root
+ 6  value-side evaluation   each member at its    each element at its    eval: runs, raw: is    the value itself
+                            own position          own position           stripped
+ 7  output                  the value of the root position, whatever its kind</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A document whose root is not an object therefore has no local nodes and no file-level inheritance, so its names are looked up only as files.
+Nor does its root bring any jq module.
+The jq modules an expression can call are those that the objects in the document pull in by node-level inheritance; as in a document whose root is an object, every expression of the document can call them, wherever it is.
+This follows from where the keys that bring them are written; it is not a restriction added on top.</p>
+</div>
+<div class="paragraph">
+<p>An empty document is skipped, but a YAML document holding an explicit <code>null</code>, written <code>null</code> or <code>~</code>, is an input document whose value is <code>null</code>.</p>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_stage_2_file_level_inheritance">Stage 2 — File-level inheritance</h4>
 <div class="paragraph">
 <p><code>$extends</code> and <code>$includes</code> at the root of the current object are resolved.
+When the root of the document is not an object, there is nothing to resolve, and this stage and Stage 3 do nothing.
 Both directives are handled by the same underlying merge engine; the difference is in merge direction.</p>
 </div>
 <div class="paragraph">
 <p><strong>Resolving parents</strong></p>
 </div>
 <div class="paragraph">
-<p>For each filename listed in <code>$extends</code> or <code>$includes</code>, <code>jq++</code> resolves the file against the search path (current file’s directory → local node search paths → <code>JF_PATH</code>), then recursively applies the full pipeline (stages 1–4) to that parent file.
-The result is cached in a <em>node pool</em> so that each file is evaluated at most once per <code>jq++</code> invocation, even when it is referenced from multiple places.</p>
+<p>Before anything else, the <code>$local</code> object at the root of the file is taken out of it, so that it never merges as content.
+A <code>$local</code> key anywhere else is an error.</p>
+</div>
+<div class="paragraph">
+<p>For each name listed in <code>$extends</code> or <code>$includes</code>, <code>jq++</code> first looks for a local node with that name, as Stage 3 describes, and otherwise resolves the name as a file against the search path (current file’s directory → <code>JF_PATH</code>).
+It then recursively applies the full pipeline (stages 1–4) to that parent, in the context described in Stage 3.
+The result is cached in a <em>node pool</em> so that each file is evaluated at most once per context, even when it is referenced from multiple places.</p>
+</div>
+<div class="paragraph">
+<p>A file or a local node that is pulled in must have an object root as it is written.
+A merge is defined only between values of the same <a href="terminology.html">kind</a> (<a href="design-principles.html">Principle 4</a>), so pulling a file whose root is an array or an atom into an object is an error that names the file or local node and the kind of its root.
+The kind is decided before any expression is evaluated: a file whose root is the string <code>"eval:object:…​"</code> is a string here, not the object it would evaluate to.</p>
 </div>
 <div class="paragraph">
 <p>Circular inheritance chains are detected by tracking visited absolute paths.
@@ -743,36 +893,58 @@ In other words, <code>$includes</code> fragments override everything that <code>
 </div>
 </div>
 <div class="sect3">
-<h4 id="_stage_3_materialize_local_nodes">Stage 3 — Materialize local nodes</h4>
+<h4 id="_stage_3_scope_of_local_nodes">Stage 3 — Scope of local nodes</h4>
 <div class="paragraph">
-<p>Objects defined under the <code>$local</code> key are extracted and written as individual files in a temporary <em>session directory</em> that is created fresh for each top-level <code>jq++</code> invocation.
-Each local node name becomes its own file (e.g. <code>BaseThing</code> becomes a file <code>BaseThing</code> with no extension, treated as JSON).</p>
+<p>A <em>local node</em> is an entry of the <code>$local</code> object at the root of a file.
+Local nodes never appear in the output.
+A document whose root is not an object has no <code>$local</code> object, and its scope is empty.
+Which local nodes a name can refer to is decided by <a href="design-principles.html">Principle 6, Pull-Chain Scope</a>; this stage is where <code>jq++</code> applies it.</p>
 </div>
 <div class="paragraph">
-<p>The session directory is placed on the front of the search path for the duration of processing.
-This is what allows local node names to be used in <code>$extends</code> and <code>$includes</code> by bare name: they resolve against the session directory first.
-Local node scope is tied to the file that defined them—specifically to the object tree rooted at that file—so local nodes from a parent are visible inside nodes that extend that parent, but not from unrelated sibling nodes.</p>
+<p>The <em>scope</em> of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.
+A file pulled in at a nested node adds nothing to the scope, so names written inside that node cannot use its local nodes; to use them, pull the file in at the root.
+The <em>context</em> of a file is its scope combined with the context of the puller, and it is what every name written in the file is looked up in: names in <code>$extends</code> and <code>$includes</code> below the root, and names given to <code>reflocal</code> in the file’s expressions.
+Names at the root of the file are looked up while its scope is still being built, in the file’s own local nodes combined with the puller’s context, so they never see what the files pulled in at the root bring.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>                 pulled in through $extends      pulled in through $includes
+
+higher           puller's context                pulled file's scope
+  ^                 |   merged over                 |   merged over
+  |                 v                               v
+lower            pulled file's scope             puller's context
+
+pulled file's scope = $extends parents' scopes &lt; its own $local &lt; $includes fragments' scopes</code></pre>
+</div>
 </div>
 <div class="paragraph">
-<p>The <code>$local</code> key is removed from the object before further processing.
-At the end of the invocation, the session directory is deleted.</p>
+<p>Local nodes with the same name merge as content does, so a puller can override part of a local node that a file it pulls in uses, and the override reaches every structure and expression of that file that uses the local node.</p>
+</div>
+<div class="paragraph">
+<p>A file pulled in at several pulling nodes is resolved once for each context, so the same name in it can refer to different local nodes at different places.
+Each string that depends on a context, an <code>$extends</code> or <code>$includes</code> entry below the root or a value-side <code>eval:</code> expression, keeps the context of the file it was written in when values are merged.</p>
+</div>
+<div class="paragraph">
+<p>Inside the definition of a local node, the local node’s own name is a circular reference and is reported as an error.</p>
 </div>
 </div>
 <div class="sect3">
 <h4 id="_stage_4_node_level_inheritance">Stage 4 — Node-level inheritance</h4>
 <div class="paragraph">
-<p>After file-level inheritance is settled, the entire object is scanned for nested objects that themselves contain <code>$extends</code> or <code>$includes</code> keys.
+<p>After file-level inheritance is settled, the entire document is scanned for objects that themselves contain <code>$extends</code> or <code>$includes</code> keys.
 These are resolved in <em>outermost-first</em> order: a node at depth 1 is processed before a node at depth 2 that might be contained within it.</p>
 </div>
 <div class="paragraph">
-<p>The same merge engine, search path, caching, and circular-reference detection used in stage 3 apply here too.
-Node-level inheritance therefore has exactly the same semantics as file-level inheritance; only the scope differs.</p>
+<p>The same merge engine, name lookup, caching, and circular-reference detection used in stage 2 apply here too.
+A name at a nested node is looked up in the context of the file in which the node is written.
+Node-level inheritance therefore has exactly the same semantics as file-level inheritance; only the place of the pulling node differs.</p>
 </div>
 </div>
 <div class="sect3">
 <h4 id="_stage_5_key_side_evaluation">Stage 5 — Key-side evaluation</h4>
 <div class="paragraph">
-<p>All keys in the resolved object that start with <code>eval:</code> or <code>raw:</code> are processed.</p>
+<p>All keys in the resolved document that start with <code>eval:</code> or <code>raw:</code> are processed.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -794,7 +966,8 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 <div class="sect3">
 <h4 id="_stage_6_value_side_evaluation">Stage 6 — Value-side evaluation</h4>
 <div class="paragraph">
-<p>All string values in the object that start with <code>eval:</code> or <code>raw:</code> are evaluated, each at its own <em>position</em>, the path at which it appears in the composed document.</p>
+<p>All string values in the document that start with <code>eval:</code> or <code>raw:</code> are evaluated, each at its own <em>position</em>, the path at which it appears in the composed document.
+The root of the document is the <a href="terminology.html">root position</a>, whose path array is <code>[]</code> and whose path expression is <code>.</code>; evaluation starts there, whatever the kind of the root.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -805,7 +978,7 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 <p>An <code>eval:</code> value is compiled and executed as a jq expression.
 Its input (<code>.</code>) is the document as structural composition and key-side evaluation left it, before any value-side evaluation; reading <code>.x</code> therefore yields <code>.x</code> as written, which may be an unevaluated <code>eval:</code> string.
 To obtain the value <code>.x</code> has in the output, use a reference such as <code>ref(["x"])</code>.
-The expression has access to the builtin variables <code>$cur</code> and <code>$curexpr</code>, which hold its position, and to the JSON++ builtin functions (<code>ref</code>, <code>refexpr</code>, <code>reftag</code>, <code>parent</code>, <code>parentof</code>, <code>topatharray</code>, <code>topathexpr</code>, <code>readfile</code>).</p>
+The expression has access to the builtin variables <code>$cur</code> and <code>$curexpr</code>, which hold its position, and to the JSON++ builtin functions (<code>ref</code>, <code>refexpr</code>, <code>reftag</code>, <code>reflocal</code>, <code>reflocalexpr</code>, <code>parent</code>, <code>parentof</code>, <code>topatharray</code>, <code>topathexpr</code>, <code>readfile</code>).</p>
 </li>
 </ul>
 </div>
@@ -837,14 +1010,22 @@ The remainder of a <code>raw:</code> value is final in the same way.
 This keeps data obtained by a reference as data: if <code>.a</code> is the escaped value <code>raw:eval:not</code>, both <code>.a</code> and <code>ref(["a"])</code> are the string <code>eval:not</code>.</p>
 </div>
 <div class="paragraph">
-<p>Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions involved.</p>
+<p><code>reflocal</code> returns the value of a local node, found in the context of the file in which the expression is written.
+The value is evaluated once for each context, by the same procedure, and its result is final.
+A local node has no position, so its expressions cannot use <code>$cur</code>, <code>$curexpr</code>, <code>parent</code>, or <code>reftag</code>.
+<code>reflocal</code> cannot be used on the key side.</p>
+</div>
+<div class="paragraph">
+<p>Circular references, where evaluating position A needs the value of A, are reported as errors that name the chain of positions and local nodes involved.</p>
 </div>
 </div>
 <div class="sect3">
 <h4 id="_stage_7_output">Stage 7 — Output</h4>
 <div class="paragraph">
-<p>The fully resolved <code>map[string]any</code> object is serialised to JSON with two-space indentation and written to standard output.
+<p>The value of the root position is serialised to JSON with two-space indentation and written to standard output.
 When multiple input files are provided on the command line, each is processed independently and its output is written in order.
+The output of <code>jq++</code> is therefore a stream of JSON values: one per input document, in the order of the input documents within an input and of the inputs on the command line.
+Processing stops at the first input document that fails, after the values of the input documents before it have been written, and <code>jq++</code> exits with a non-zero status.
 When no file arguments are given, <code>jq++</code> reads from standard input, writing the input to a temporary file first (since the inheritance resolution needs a filesystem path to anchor relative file references).</p>
 </div>
 <hr/>
@@ -858,16 +1039,13 @@ Its two main responsibilities are:</p>
 </div>
 <div class="paragraph">
 <p><strong>Caching.</strong>
-A <code>NodeEntryKey</code> (base directory + filename) maps to a <code>NodeEntryValue</code> (resolved object + accumulated jq modules).
-The first time a file is requested, it is fully resolved through stages 1–4 and the result is stored.
-Subsequent requests for the same file return the cached result directly, avoiding redundant work and ensuring consistent results when the same file is extended from multiple places.</p>
+A file and the context it is pulled into map to the resolved object and its accumulated jq modules.
+The first time a file is requested in a context, it is fully resolved through stages 1–4 and the result is stored.
+Subsequent requests for the same file in an equal context return the cached result directly, avoiding redundant work.</p>
 </div>
 <div class="paragraph">
-<p><strong>Search path management.</strong>
-The node pool maintains a stack of local node directories.
-When a file is entered for processing, its session-local node directory is pushed onto the stack.
-When processing returns from that file, the directory is popped.
-The full search path at any point is: current file’s base directory + local node directory stack + <code>JF_PATH</code> entries.</p>
+<p><strong>Name lookup.</strong>
+A name is looked up first among the local nodes of the context, which are kept in memory, then as a file in the current file’s base directory and the <code>JF_PATH</code> entries.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1132,6 +1310,15 @@ foo_database:
 <pre class="highlight"><code class="language-shell script" data-lang="shell script">$ yq . -j in.yaml | jq++ | yq . -y</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p><code>yq++</code>, the YAML front end of <code>jq++</code>, does the same in one command: it emits as YAML exactly the value that <code>jq++</code> produces, and adds, drops, or renames nothing.</p>
+</div>
+<div class="paragraph">
+<p>A YAML file may hold several documents separated by <code>---</code>, as a Kubernetes bundle of a <code>Deployment</code> and a <code>Service</code> does.
+<code>jq++</code> evaluates each of them as a separate <a href="terminology.html">input document</a> and prints one JSON value per input document, and <code>yq++</code> emits them as a YAML stream of the same number of documents, in the same order.
+The same holds for several input files given on the command line.
+A value that is needed only while expressions are evaluated belongs in a <a href="terminology.html">local node</a> (<code>$local</code>), which never reaches the output and is read with <code>reflocal</code>, rather than in an ordinary field marked as auxiliary by its name: a name cannot tell such a field from data.</p>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_hocon">HOCON?</h3>
@@ -1367,6 +1554,45 @@ The full priority order from highest to lowest is:</p>
 </div>
 </div>
 <div class="sect2">
+<h3 id="_local_nodes_local">Local Nodes (<code>$local</code>)</h3>
+<div class="paragraph">
+<p><strong>Local nodes</strong> are named values kept out of the output, which other parts of the document can pull in or read.
+Which local nodes a name refers to is defined by <a href="design-principles.html">Principle 6, Pull-Chain Scope</a>.</p>
+</div>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><strong>Local node</strong></dt>
+<dd>
+<p>A local node is an entry of the <code>$local</code> object at the root of a file; its name can be used in <code>$extends</code> and <code>$includes</code> like a file name, and its value can be read with <code>reflocal</code>.</p>
+</dd>
+<dt class="hdlist1"><strong>Pull in</strong></dt>
+<dd>
+<p>A file pulls in another file or a local node when it names it in <code>$extends</code> or <code>$includes</code>.</p>
+</dd>
+<dt class="hdlist1"><strong>Puller</strong></dt>
+<dd>
+<p>The puller is the file that names the file or local node it pulls in.</p>
+</dd>
+<dt class="hdlist1"><strong>Pulling node</strong></dt>
+<dd>
+<p>The pulling node is the node that holds the <code>$extends</code> or <code>$includes</code>: the root of the puller for a file-level pull, or a node inside it for a node-level pull.</p>
+</dd>
+<dt class="hdlist1"><strong>Sibling</strong></dt>
+<dd>
+<p>Siblings are files pulled in at the same pulling node.</p>
+</dd>
+<dt class="hdlist1"><strong>Scope</strong></dt>
+<dd>
+<p>The scope of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.</p>
+</dd>
+<dt class="hdlist1"><strong>Context</strong></dt>
+<dd>
+<p>The context of a file is the set of local nodes that names written in that file can refer to: its scope, combined with the context of its puller computed without the files pulled in at the same pulling node.</p>
+</dd>
+</dl>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_expression_evaluation_eval">Expression Evaluation (<code>eval:</code>)</h3>
 <div class="paragraph">
 <p><strong>Expression evaluation</strong> is the mechanism by which string values or keys prefixed with <code>eval:</code> are replaced by the result of evaluating the suffix as a jq expression.
@@ -1389,6 +1615,10 @@ When a key expression evaluates to an array of strings, one key–value pair is 
 <dt class="hdlist1"><strong>Position</strong></dt>
 <dd>
 <p>A position is the path at which a value appears in the composed document; an expression is evaluated at its own position, which <code>$cur</code> holds.</p>
+</dd>
+<dt class="hdlist1"><strong>Root position</strong></dt>
+<dd>
+<p>The root position is the position of the root of a document, which may be a value of any kind; its path array is <code>[]</code> and its path expression is <code>.</code>.</p>
 </dd>
 <dt class="hdlist1"><strong>Reference</strong></dt>
 <dd>
@@ -1415,6 +1645,22 @@ In practice, jq++ keeps inheritance-time control keywords in the <code>$…​</
   "raw:$extends": "this key appears verbatim in the output"
 }</code></pre>
 </div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_input_documents">Input Documents</h3>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><strong>Input document</strong></dt>
+<dd>
+<p>An input document is one value that an input given to <code>jq++</code> holds, evaluated as a JSON++ document of its own.
+A YAML input holds one input document per non-empty YAML document, separated by <code>---</code>; any other input holds exactly one.</p>
+</dd>
+<dt class="hdlist1"><strong>Empty document</strong></dt>
+<dd>
+<p>An empty document is a YAML document that holds no node, such as the one after a trailing <code>---</code> or one holding only comments; it is not an input document.</p>
+</dd>
+</dl>
 </div>
 </div>
 </div>
@@ -1472,8 +1718,9 @@ For documentation of the JSON++ language itself, see the concepts and manual pag
 <td class="tableblock halign-left valign-top"><p class="tableblock">Add the <code>plan-approved</code> label to the plan pull request.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Implement the next phase</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-implement</code> — adds a phase pull request on top of the stack; after the last phase, it also adds the archive pull request and, once CI passes, marks the stack ready.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Implement an approved plan</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-implement</code>, or say "do it" — adds a pull request for each remaining phase, then the archive pull request, converges the stack, and marks it ready.
+<code>/jqpp-implement one</code> stops after the next phase.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Revise an approved plan</p></td>
@@ -1489,11 +1736,15 @@ For documentation of the JSON++ language itself, see the concepts and manual pag
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Land a stack</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-land</code> — merges the whole stack once it is marked ready.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-land</code> — merges the whole stack once it is marked ready and every thread that a person started is resolved.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Handle review comments, from people or from an AI review</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-converge</code> — fixes or answers them, round by round (see <a href="#_converging_reviews">Converging Reviews</a>).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Fix something small</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-fix</code> — one pull request against <code>main</code> (see <a href="#_when_a_change_is_needed">When a Change Is Needed</a>).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-fix</code> — one pull request against <code>main</code> (see <a href="#_when_a_change_is_needed">When a Change Is Needed</a>); it ends with <code>/jqpp-converge</code>.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Release</p></td>
@@ -1535,7 +1786,7 @@ The <code>jqpp-*</code> skills run it first and stop if it fails.</p>
 <h3 id="_activities_and_artifacts">Activities and Artifacts</h3>
 <div class="imageblock">
 <div class="content">
-<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzQwIDk2MCIgd2lkdGg9IjEzNDAiIGhlaWdodD0iOTYwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik9wZW5TcGVjIHdvcmtmbG93OiBhY3Rpdml0aWVzIGFuZCBhcnRpZmFjdHMiPgogIDx0aXRsZT5PcGVuU3BlYyB3b3JrZmxvdyDigJQgYWN0aXZpdGllcyBhbmQgYXJ0aWZhY3RzPC90aXRsZT4KICA8ZGVmcz4KICAgIDxtYXJrZXIgaWQ9ImoxIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS1ib3JkZXItc3Ryb25nZXIpIi8+CiAgICA8L21hcmtlcj4KICAgIDxtYXJrZXIgaWQ9ImoyIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8c3R5bGU+CiAgICBzdmcgewogICAgICAtLXN1cmZhY2UtMDogI2ZmZmZmZjsKICAgICAgLS1zdXJmYWNlLTE6ICNmNWY3ZmE7CiAgICAgIC0tc3VyZmFjZS0yOiAjZmZmZmZmOwogICAgICAtLWJvcmRlcjogI2Q2ZGFlMTsKICAgICAgLS1ib3JkZXItc3Ryb25nOiAjYTliMWJkOwogICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzc5ODM4ZjsKICAgICAgLS10ZXh0LXByaW1hcnk6ICMxYjFmMjQ7CiAgICAgIC0tdGV4dC1zZWNvbmRhcnk6ICM0MTRhNTQ7CiAgICAgIC0tdGV4dC1tdXRlZDogIzZiNzQ4MDsKICAgICAgLS10ZXh0LWFjY2VudDogIzFmNmZlYjsKICAgICAgLS1mb250LXNhbnM6IC1hcHBsZS1zeXN0ZW0sIEJsaW5rTWFjU3lzdGVtRm9udCwgIlNlZ29lIFVJIiwgSGVsdmV0aWNhLCBBcmlhbCwgc2Fucy1zZXJpZjsKICAgICAgLS1mb250LW1vbm86IHVpLW1vbm9zcGFjZSwgU0ZNb25vLVJlZ3VsYXIsICJTRiBNb25vIiwgTWVubG8sIENvbnNvbGFzLCBtb25vc3BhY2U7CiAgICAgIGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LXNhbnMpOwogICAgICBiYWNrZ3JvdW5kOiB2YXIoLS1zdXJmYWNlLTApOwogICAgfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykgewogICAgICBzdmcgewogICAgICAgIC0tc3VyZmFjZS0wOiAjMTQxODFkOwogICAgICAgIC0tc3VyZmFjZS0xOiAjMWIyMDI3OwogICAgICAgIC0tc3VyZmFjZS0yOiAjMjMyYTMzOwogICAgICAgIC0tYm9yZGVyOiAjMzMzYzQ3OwogICAgICAgIC0tYm9yZGVyLXN0cm9uZzogIzRiNTc2NTsKICAgICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzhiOTVhMzsKICAgICAgICAtLXRleHQtcHJpbWFyeTogI2U4ZWNmMTsKICAgICAgICAtLXRleHQtc2Vjb25kYXJ5OiAjYzJjOWQyOwogICAgICAgIC0tdGV4dC1tdXRlZDogIzkwOTlhNTsKICAgICAgICAtLXRleHQtYWNjZW50OiAjNWFhMGZmOwogICAgICB9CiAgICB9CiAgICAuYXJ0IHsgZmlsbDogdmFyKC0tc3VyZmFjZS0yKTsgc3Ryb2tlOiB2YXIoLS1ib3JkZXItc3Ryb25nKTsgfQogICAgLmFjdCB7IGZpbGw6IHZhcigtLXN1cmZhY2UtMSk7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgfQogICAgLnQgICB7IGZvbnQtc2l6ZTogMTNweDsgZm9udC13ZWlnaHQ6IDYwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogICAgLnN0ICB7IGZvbnQtc2l6ZTogOS41cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgbGV0dGVyLXNwYWNpbmc6IC4zcHg7IH0KICAgIC5zICAgeyBmb250LXNpemU6IDEwLjVweDsgZmlsbDogdmFyKC0tdGV4dC1tdXRlZCk7IHRleHQtYW5jaG9yOiBtaWRkbGU7IH0KICAgIC5yZCAgeyBmaWxsOiBub25lOyBzdHJva2U6IHZhcigtLWJvcmRlci1zdHJvbmdlcik7IHN0cm9rZS13aWR0aDogMS41OyBtYXJrZXItZW5kOiB1cmwoI2oxKTsgfQogICAgLndyICB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgc3Ryb2tlLWRhc2hhcnJheTogNiA0OyBtYXJrZXItZW5kOiB1cmwoI2oyKTsgfQogICAgLmNoICB7IGZvbnQtc2l6ZTogMTIuNXB4OyBmb250LXdlaWdodDogNzAwOyBmaWxsOiB2YXIoLS10ZXh0LWFjY2VudCk7IGxldHRlci1zcGFjaW5nOiAuM3B4OyB9CiAgICAuY20gIHsgZm9udC1zaXplOiAxMC41cHg7IGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LW1vbm8pOyBmaWxsOiB2YXIoLS10ZXh0LXByaW1hcnkpOyB9CiAgICAuY3MgIHsgZm9udC1zaXplOiAxMHB4OyBmaWxsOiB2YXIoLS10ZXh0LW11dGVkKTsgfQogICAgLmNiICB7IGZvbnQtc2l6ZTogMTFweDsgZm9udC13ZWlnaHQ6IDcwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgfQogICAgLmdycCB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDI7IH0KICAgIC5nbCAgeyBmb250LXNpemU6IDEycHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgbGV0dGVyLXNwYWNpbmc6IC40cHg7IH0KICAgIC5oZCAgeyBmb250LXNpemU6IDE1cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtcHJpbWFyeSk7IH0KICAgIC5sZyAgeyBmb250LXNpemU6IDEwcHg7IGZpbGw6IHZhcigtLXRleHQtc2Vjb25kYXJ5KTsgfQogICAgLmxnYyB7IGZvbnQtc2l6ZTogMTBweDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogICAgLmdhdGUgeyBmaWxsOiB2YXIoLS1zdXJmYWNlLTEpOyBzdHJva2U6IHZhcigtLXRleHQtYWNjZW50KTsgc3Ryb2tlLXdpZHRoOiAxLjU7IHN0cm9rZS1kYXNoYXJyYXk6IDMgMjsgfQogIDwvc3R5bGU+CgogIDxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxMzQwIiBoZWlnaHQ9Ijk2MCIgZmlsbD0idmFyKC0tc3VyZmFjZS0wKSIvPgogIDx0ZXh0IHg9IjE2IiB5PSIyMiIgY2xhc3M9ImhkIj5PcGVuU3BlYyDigJQgYWN0aXZpdGllcyAob3ZhbHMpIGFuZCBhcnRpZmFjdHMgKGJveGVzKTwvdGV4dD4KCiAgPHJlY3QgeD0iMzAiIHk9IjYwIiB3aWR0aD0iMTQyIiBoZWlnaHQ9IjY0IiByeD0iNyIgZmlsbD0idmFyKC0tc3VyZmFjZS0yKSIgc3Ryb2tlPSJ2YXIoLS10ZXh0LW11dGVkKSIgc3Ryb2tlLWRhc2hhcnJheT0iMyAzIi8+CiAgPHRleHQgeD0iMTAxIiB5PSI4MCIgY2xhc3M9InN0Ij4mIzE3MTt2b2xhdGlsZSYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9Ijk3IiBjbGFzcz0idCI+bWVtb3J5PC90ZXh0PgogIDx0ZXh0IHg9IjEwMSIgeT0iMTEyIiBjbGFzcz0icyI+dW5kZXJzdGFuZGluZyBvZjwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjEyMyIgY2xhc3M9InMiPndoYXQgdG8gYnVpbGQ8L3RleHQ+CgogIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxOTAiIHJ4PSI3MiIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgPHRleHQgeD0iMTAxIiB5PSIxOTUiIGNsYXNzPSJ0Ij5leHBsb3JlPC90ZXh0PgogIDxwYXRoIGQ9Ik0xMDEsMTY0IEwxMDEsMTMwIiBjbGFzcz0id3IiLz4KICA8cGF0aCBkPSJNMTAxLDIxNiBMMTAxLDI5NiIgY2xhc3M9InJkIi8+CgogIDxyZWN0IHg9IjMwIiB5PSIzMDIiIHdpZHRoPSIxNDIiIGhlaWdodD0iNTgiIHJ4PSI3IiBjbGFzcz0iYXJ0IiBzdHJva2UtZGFzaGFycmF5PSI1IDQiLz4KICA8dGV4dCB4PSIxMDEiIHk9IjMyMSIgY2xhc3M9InN0Ij4mIzE3MTtvcHRpb25hbCYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjMzOCIgY2xhc3M9InQiPkdpdEh1YiBJc3N1ZTwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjM1MyIgY2xhc3M9InMiPnRoZSBwYWluPC90ZXh0PgogIDxwYXRoIGQ9Ik0yMzYsMzIwIEwxNzgsMzIwIiBjbGFzcz0icmQiLz4KICA8cGF0aCBkPSJNMjM2LDkyIEwxNzgsOTIiIGNsYXNzPSJyZCIvPgogIDxwYXRoIGQ9Ik01ODAsODY0IEw1ODAsODk2IEwxMDEsODk2IEwxMDEsMzY2IiBjbGFzcz0id3IiLz4KCiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTgwLDApIj4KICAgIDxyZWN0IHg9IjYwIiB5PSIxMDQiIHdpZHRoPSI3NjAiIGhlaWdodD0iNTE2IiByeD0iMTYiIGNsYXNzPSJncnAiLz4KICAgIDx0ZXh0IHg9Ijc0IiB5PSIxMjYiIGNsYXNzPSJnbCI+cHJvcG9zZTwvdGV4dD4KCiAgICA8cmVjdCB4PSIyMDAiIHk9IjQyIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjUwIiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI2NCIgY2xhc3M9InQiPm9wZW5zcGVjL3NwZWNzLzwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iODEiIGNsYXNzPSJzIj5jdXJyZW50IHRydXRoIOKAlCBob3cgbWFpbiBiZWhhdmVzPC90ZXh0PgoKICAgIDxlbGxpcHNlIGN4PSIzMjAiIGN5PSIxNTAiIHJ4PSI3OCIgcnk9IjMwIiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjE0NiIgY2xhc3M9InN0Ij4mIzE3MTtlbnRyeSBwb2ludCYjMTg3OzwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iMTYzIiBjbGFzcz0idCI+bmV3PC90ZXh0PgogICAgPHBhdGggZD0iTTMyMCwxMjAgTDMyMCw5NiIgY2xhc3M9InJkIi8+CiAgICA8cGF0aCBkPSJNMzIwLDE4MCBMMzIwLDIwNiIgY2xhc3M9IndyIi8+CgogICAgPHJlY3QgeD0iMjEwIiB5PSIyMTIiIHdpZHRoPSIyMjAiIGhlaWdodD0iNDYiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjIzMiIgY2xhc3M9InQiPnByb3Bvc2FsLm1kPC90ZXh0PgogICAgPHRleHQgeD0iMzIwIiB5PSIyNDgiIGNsYXNzPSJzIj53aHkgKyBzY29wZTwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iMTc1IiBjeT0iMzIwIiByeD0iODAiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iMTc1IiB5PSIzMjUiIGNsYXNzPSJ0Ij53cml0ZSBzcGVjPC90ZXh0PgogICAgPGVsbGlwc2UgY3g9IjQ3MCIgY3k9IjMyMCIgcng9IjgwIiByeT0iMjYiIGNsYXNzPSJhY3QiLz4KICAgIDx0ZXh0IHg9IjQ3MCIgeT0iMzI1IiBjbGFzcz0idCI+d3JpdGUgZGVzaWduPC90ZXh0PgogICAgPHBhdGggZD0iTTIwNSwzMDAgTDI1OCwyNjIiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTQ0MCwzMDAgTDM4NywyNjIiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTE3NSwzNDYgTDE3NSwzODAiIGNsYXNzPSJ3ciIvPgogICAgPHBhdGggZD0iTTQ3MCwzNDYgTDQ3MCwzODAiIGNsYXNzPSJ3ciIvPgoKICAgIDxyZWN0IHg9IjcwIiB5PSIzODYiIHdpZHRoPSIyMTAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIxNzUiIHk9IjQwNyIgY2xhc3M9InQiPnNwZWNzLyBkZWx0YTwvdGV4dD4KICAgIDx0ZXh0IHg9IjE3NSIgeT0iNDI0IiBjbGFzcz0icyI+QURERUQgLyBNT0RJRklFRCAvIFJFTU9WRUQ8L3RleHQ+CiAgICA8cmVjdCB4PSIzNzAiIHk9IjM4NiIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1MiIgcng9IjciIGNsYXNzPSJhcnQiLz4KICAgIDx0ZXh0IHg9IjQ3MCIgeT0iNDA3IiBjbGFzcz0idCI+ZGVzaWduLm1kPC90ZXh0PgogICAgPHRleHQgeD0iNDcwIiB5PSI0MjQiIGNsYXNzPSJzIj5pbnRlcm5hbCBhcHByb2FjaDwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iNzAwIiBjeT0iMzIwIiByeD0iODgiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iNzAwIiB5PSIzMjUiIGNsYXNzPSJ0Ij53cml0ZSBwcmluY2lwbGVzPC90ZXh0PgogICAgPHBhdGggZD0iTTYyOCwzMDQgTDQzNiwyNDAiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTcwMCwzNDYgTDcwMCwzODAiIGNsYXNzPSJ3ciIvPgogICAgPHJlY3QgeD0iNjA1IiB5PSIzODYiIHdpZHRoPSIxOTAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSI3MDAiIHk9IjQwNyIgY2xhc3M9InQiPmNvbmNlcHRzIGRvY3M8L3RleHQ+CiAgICA8dGV4dCB4PSI3MDAiIHk9IjQyNCIgY2xhc3M9InMiPnByaW5jaXBsZXMgKyBtZWNoYW5pc21zPC90ZXh0PgoKICAgIDxlbGxpcHNlIGN4PSIzMjAiIGN5PSI0OTgiIHJ4PSI3OCIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjUwMyIgY2xhc3M9InQiPndyaXRlIHRhc2tzPC90ZXh0PgogICAgPHBhdGggZD0iTTI2OCw0ODYgTDE5Niw0NDYiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTM3NCw0ODYgTDQ0OCw0NDYiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTMyMCw1MjQgTDMyMCw1NTQiIGNsYXNzPSJ3ciIvPgoKICAgIDxyZWN0IHg9IjIxNSIgeT0iNTYwIiB3aWR0aD0iMjEwIiBoZWlnaHQ9IjQ2IiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI1ODAiIGNsYXNzPSJ0Ij50YXNrcy5tZDwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iNTk2IiBjbGFzcz0icyI+LSBbIF0gY2hlY2tib3hlczwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iMzIwIiBjeT0iNzA0IiByeD0iODgiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI3MDkiIGNsYXNzPSJ0Ij5hcHBseTwvdGV4dD4KICAgIDxwYXRoIGQ9Ik0yOTYsNjc4IEwyOTYsNjEwIiBjbGFzcz0icmQiLz4KICAgIDxwYXRoIGQ9Ik0zNDgsNjc4IEwzNDgsNjEwIiBjbGFzcz0id3IiLz4KICAgIDxyZWN0IHg9IjI1MCIgeT0iNjMyIiB3aWR0aD0iMTQwIiBoZWlnaHQ9IjI2IiByeD0iMTMiIGNsYXNzPSJnYXRlIi8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjY0OSIgY2xhc3M9ImxnYyI+cGxhbi1hcHByb3ZlZDwvdGV4dD4KICAgIDxwYXRoIGQ9Ik00MTAsNzAwIEw0NjQsNzAwIiBjbGFzcz0id3IiLz4KICAgIDxyZWN0IHg9IjQ3MCIgeT0iNjc4IiB3aWR0aD0iMTYwIiBoZWlnaHQ9IjQ4IiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iNTUwIiB5PSI2OTgiIGNsYXNzPSJ0Ij5zb3VyY2UgY29kZTwvdGV4dD4KICAgIDx0ZXh0IHg9IjU1MCIgeT0iNzE0IiBjbGFzcz0icyI+aW50ZXJuYWwvLCBhdXRvdGVzdC88L3RleHQ+CiAgICA8cGF0aCBkPSJNMjMyLDcwNiBMNDQsNzA2IEw0NCw0MjQgTDYyLDQyNCIgY2xhc3M9InJkIi8+CgogICAgPGVsbGlwc2UgY3g9IjQwMCIgY3k9IjgzOCIgcng9Ijc4IiByeT0iMjYiIGNsYXNzPSJhY3QiLz4KICAgIDx0ZXh0IHg9IjQwMCIgeT0iODQzIiBjbGFzcz0idCI+YXJjaGl2ZTwvdGV4dD4KICAgIDxwYXRoIGQ9Ik00MDAsODY0IEw0MDAsODgwIEwxNiw4ODAgTDE2LDQwMCBMNjIsNDAwIiBjbGFzcz0icmQiLz4KICAgIDxwYXRoIGQ9Ik0zMjIsODM4IEwzMDYsODM4IiBjbGFzcz0id3IiLz4KICAgIDxyZWN0IHg9IjEyMCIgeT0iODEyIiB3aWR0aD0iMTgwIiBoZWlnaHQ9IjUyIiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMjEwIiB5PSI4MzMiIGNsYXNzPSJ0Ij5jaGFuZ2VzL2FyY2hpdmUvPC90ZXh0PgogICAgPHRleHQgeD0iMjEwIiB5PSI4NDkiIGNsYXNzPSJzIj4mbHQ7ZGF0ZSZndDstJmx0O2NoYW5nZS1pZCZndDsvPC90ZXh0PgogICAgPHBhdGggZD0iTTQ3OCw4MzIgTDg2MCw4MzIgTDg2MCw2NyBMNDQ4LDY3IiBjbGFzcz0id3IiLz4KICA8L2c+CgogIDxyZWN0IHg9IjEwNzAiIHk9IjI5NiIgd2lkdGg9IjI1MiIgaGVpZ2h0PSIxNTYiIHJ4PSI4IiBmaWxsPSJ2YXIoLS1zdXJmYWNlLTEpIiBzdHJva2U9InZhcigtLWJvcmRlcikiLz4KICA8cmVjdCB4PSIxMDcwIiB5PSIyOTYiIHdpZHRoPSI0IiBoZWlnaHQ9IjE1NiIgZmlsbD0idmFyKC0tdGV4dC1hY2NlbnQpIi8+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzE5IiBjbGFzcz0iY2giPnByb3Bvc2U8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzQyIiBjbGFzcz0iY20iPi9qcXBwLXByb3Bvc2U8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzU2IiBjbGFzcz0iY3MiPmFsbCBhcnRpZmFjdHMsIGluY2x1ZGluZyBjb25jZXB0cyBkb2NzPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjM3NiIgY2xhc3M9ImNtIj4vanFwcC1yZXZpc2U8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzkwIiBjbGFzcz0iY3MiPmFtZW5kIHRoZSBwbGFuLCByZWJhc2UgdGhlIHN0YWNrPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjQxMiIgY2xhc3M9ImNiIj5wbGFuIFBSIOKAlCBib3R0b20gb2YgdGhlIHN0YWNrPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjQyNyIgY2xhc3M9ImNzIj5sYWJlbCBpdCBwbGFuLWFwcHJvdmVkIHdoZW4gYWdyZWVkPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjQ0MSIgY2xhc3M9ImNzIj5uZXZlciBtZXJnZWQgb24gaXRzIG93bjwvdGV4dD4KCiAgPHJlY3QgeD0iMTA3MCIgeT0iNjM2IiB3aWR0aD0iMjUyIiBoZWlnaHQ9IjE4MCIgcng9IjgiIGZpbGw9InZhcigtLXN1cmZhY2UtMSkiIHN0cm9rZT0idmFyKC0tYm9yZGVyKSIvPgogIDxyZWN0IHg9IjEwNzAiIHk9IjYzNiIgd2lkdGg9IjQiIGhlaWdodD0iMTgwIiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICA8dGV4dCB4PSIxMDg2IiB5PSI2NTkiIGNsYXNzPSJjaCI+aW1wbGVtZW50PC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjY4MiIgY2xhc3M9ImNtIj4vanFwcC1pbXBsZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iNzAwIiBjbGFzcz0iY3MiPmFwcGx5OiBvbmUgcGhhc2UsIHRpY2sgaXRzIGJveGVzPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjcxNiIgY2xhc3M9ImNiIj5waGFzZSBQUnMg4oCUIHN0YWNrZWQgb24gdGhlIHBsYW48L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iNzMwIiBjbGFzcz0iY3MiPm9ubHkgYWZ0ZXIgcGxhbi1hcHByb3ZlZDwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI3NTAiIGNsYXNzPSJjcyI+YXJjaGl2ZTogYWZ0ZXIgdGhlIGxhc3QgcGhhc2UsPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9Ijc2NCIgY2xhc3M9ImNzIj5kZWx0YSBtZXJnZWQgaW50byBvcGVuc3BlYy9zcGVjcy88L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iNzgyIiBjbGFzcz0iY2IiPmFyY2hpdmUgUFIg4oCUIHRvcCBvZiB0aGUgc3RhY2s8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iNzk4IiBjbGFzcz0iY3MiPm9uY2UgQ0kgcGFzc2VzLCBtYXJrIHRoZSBzdGFjayByZWFkeTwvdGV4dD4KCiAgPHJlY3QgeD0iMTA3MCIgeT0iODMyIiB3aWR0aD0iMjUyIiBoZWlnaHQ9IjkyIiByeD0iOCIgZmlsbD0idmFyKC0tc3VyZmFjZS0xKSIgc3Ryb2tlPSJ2YXIoLS1ib3JkZXIpIi8+CiAgPHJlY3QgeD0iMTA3MCIgeT0iODMyIiB3aWR0aD0iNCIgaGVpZ2h0PSI5MiIgZmlsbD0idmFyKC0tdGV4dC1hY2NlbnQpIi8+CiAgPHRleHQgeD0iMTA4NiIgeT0iODU1IiBjbGFzcz0iY2giPmxhbmQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iODc4IiBjbGFzcz0iY20iPi9qcXBwLWxhbmQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iODkyIiBjbGFzcz0iY3MiPm1lcmdlIHRoZSByZWFkeSBzdGFjayBpbnRvIG1haW4gYXQgb25jZTwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI5MTAiIGNsYXNzPSJjcyI+Y2xvc2UgdGhlIGlzc3VlIHdpdGggYSBwb2ludGVyPC90ZXh0PgoKICA8ZWxsaXBzZSBjeD0iNjIiIGN5PSI5MzAiIHJ4PSIzMiIgcnk9IjEzIiBjbGFzcz0iYWN0Ii8+CiAgPHRleHQgeD0iNjIiIHk9IjkzNCIgY2xhc3M9ImxnYyI+YWN0aXZpdHk8L3RleHQ+CiAgPHJlY3QgeD0iMTIyIiB5PSI5MTciIHdpZHRoPSI3MCIgaGVpZ2h0PSIyNiIgcng9IjUiIGNsYXNzPSJhcnQiLz4KICA8dGV4dCB4PSIxNTciIHk9IjkzNCIgY2xhc3M9ImxnYyI+YXJ0aWZhY3Q8L3RleHQ+CiAgPHBhdGggZD0iTTIxNiw5MzAgTDI2OCw5MzAiIGNsYXNzPSJyZCIvPgogIDx0ZXh0IHg9IjI5OCIgeT0iOTM0IiBjbGFzcz0ibGciPnJlYWRzPC90ZXh0PgogIDxwYXRoIGQ9Ik0zNDgsOTMwIEw0MDAsOTMwIiBjbGFzcz0id3IiLz4KICA8dGV4dCB4PSI0MzAiIHk9IjkzNCIgY2xhc3M9ImxnIj53cml0ZXM8L3RleHQ+CiAgPHJlY3QgeD0iNDkwIiB5PSI5MTciIHdpZHRoPSI3MCIgaGVpZ2h0PSIyNiIgcng9IjEzIiBjbGFzcz0iZ2F0ZSIvPgogIDx0ZXh0IHg9IjUyNSIgeT0iOTM0IiBjbGFzcz0ibGdjIj5nYXRlPC90ZXh0Pgo8L3N2Zz4K" alt="OpenSpec workflow" width="1340"/>
+<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzQwIDk2MCIgd2lkdGg9IjEzNDAiIGhlaWdodD0iOTYwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik9wZW5TcGVjIHdvcmtmbG93OiBhY3Rpdml0aWVzIGFuZCBhcnRpZmFjdHMiPgogIDx0aXRsZT5PcGVuU3BlYyB3b3JrZmxvdyDigJQgYWN0aXZpdGllcyBhbmQgYXJ0aWZhY3RzPC90aXRsZT4KICA8ZGVmcz4KICAgIDxtYXJrZXIgaWQ9ImoxIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS1ib3JkZXItc3Ryb25nZXIpIi8+CiAgICA8L21hcmtlcj4KICAgIDxtYXJrZXIgaWQ9ImoyIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjkiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj4KICAgICAgPHBhdGggZD0iTTAsMCBMMTAsNSBMMCwxMCB6IiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8c3R5bGU+CiAgICBzdmcgewogICAgICAtLXN1cmZhY2UtMDogI2ZmZmZmZjsKICAgICAgLS1zdXJmYWNlLTE6ICNmNWY3ZmE7CiAgICAgIC0tc3VyZmFjZS0yOiAjZmZmZmZmOwogICAgICAtLWJvcmRlcjogI2Q2ZGFlMTsKICAgICAgLS1ib3JkZXItc3Ryb25nOiAjYTliMWJkOwogICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzc5ODM4ZjsKICAgICAgLS10ZXh0LXByaW1hcnk6ICMxYjFmMjQ7CiAgICAgIC0tdGV4dC1zZWNvbmRhcnk6ICM0MTRhNTQ7CiAgICAgIC0tdGV4dC1tdXRlZDogIzZiNzQ4MDsKICAgICAgLS10ZXh0LWFjY2VudDogIzFmNmZlYjsKICAgICAgLS1mb250LXNhbnM6IC1hcHBsZS1zeXN0ZW0sIEJsaW5rTWFjU3lzdGVtRm9udCwgIlNlZ29lIFVJIiwgSGVsdmV0aWNhLCBBcmlhbCwgc2Fucy1zZXJpZjsKICAgICAgLS1mb250LW1vbm86IHVpLW1vbm9zcGFjZSwgU0ZNb25vLVJlZ3VsYXIsICJTRiBNb25vIiwgTWVubG8sIENvbnNvbGFzLCBtb25vc3BhY2U7CiAgICAgIGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LXNhbnMpOwogICAgICBiYWNrZ3JvdW5kOiB2YXIoLS1zdXJmYWNlLTApOwogICAgfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykgewogICAgICBzdmcgewogICAgICAgIC0tc3VyZmFjZS0wOiAjMTQxODFkOwogICAgICAgIC0tc3VyZmFjZS0xOiAjMWIyMDI3OwogICAgICAgIC0tc3VyZmFjZS0yOiAjMjMyYTMzOwogICAgICAgIC0tYm9yZGVyOiAjMzMzYzQ3OwogICAgICAgIC0tYm9yZGVyLXN0cm9uZzogIzRiNTc2NTsKICAgICAgICAtLWJvcmRlci1zdHJvbmdlcjogIzhiOTVhMzsKICAgICAgICAtLXRleHQtcHJpbWFyeTogI2U4ZWNmMTsKICAgICAgICAtLXRleHQtc2Vjb25kYXJ5OiAjYzJjOWQyOwogICAgICAgIC0tdGV4dC1tdXRlZDogIzkwOTlhNTsKICAgICAgICAtLXRleHQtYWNjZW50OiAjNWFhMGZmOwogICAgICB9CiAgICB9CiAgICAuYXJ0IHsgZmlsbDogdmFyKC0tc3VyZmFjZS0yKTsgc3Ryb2tlOiB2YXIoLS1ib3JkZXItc3Ryb25nKTsgfQogICAgLmFjdCB7IGZpbGw6IHZhcigtLXN1cmZhY2UtMSk7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgfQogICAgLnQgICB7IGZvbnQtc2l6ZTogMTNweDsgZm9udC13ZWlnaHQ6IDYwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogICAgLnN0ICB7IGZvbnQtc2l6ZTogOS41cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgbGV0dGVyLXNwYWNpbmc6IC4zcHg7IH0KICAgIC5zICAgeyBmb250LXNpemU6IDEwLjVweDsgZmlsbDogdmFyKC0tdGV4dC1tdXRlZCk7IHRleHQtYW5jaG9yOiBtaWRkbGU7IH0KICAgIC5yZCAgeyBmaWxsOiBub25lOyBzdHJva2U6IHZhcigtLWJvcmRlci1zdHJvbmdlcik7IHN0cm9rZS13aWR0aDogMS41OyBtYXJrZXItZW5kOiB1cmwoI2oxKTsgfQogICAgLndyICB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDEuNTsgc3Ryb2tlLWRhc2hhcnJheTogNiA0OyBtYXJrZXItZW5kOiB1cmwoI2oyKTsgfQogICAgLmNoICB7IGZvbnQtc2l6ZTogMTIuNXB4OyBmb250LXdlaWdodDogNzAwOyBmaWxsOiB2YXIoLS10ZXh0LWFjY2VudCk7IGxldHRlci1zcGFjaW5nOiAuM3B4OyB9CiAgICAuY20gIHsgZm9udC1zaXplOiAxMC41cHg7IGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LW1vbm8pOyBmaWxsOiB2YXIoLS10ZXh0LXByaW1hcnkpOyB9CiAgICAuY3MgIHsgZm9udC1zaXplOiAxMHB4OyBmaWxsOiB2YXIoLS10ZXh0LW11dGVkKTsgfQogICAgLmNiICB7IGZvbnQtc2l6ZTogMTFweDsgZm9udC13ZWlnaHQ6IDcwMDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgfQogICAgLmdycCB7IGZpbGw6IG5vbmU7IHN0cm9rZTogdmFyKC0tdGV4dC1hY2NlbnQpOyBzdHJva2Utd2lkdGg6IDI7IH0KICAgIC5nbCAgeyBmb250LXNpemU6IDEycHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtYWNjZW50KTsgbGV0dGVyLXNwYWNpbmc6IC40cHg7IH0KICAgIC5oZCAgeyBmb250LXNpemU6IDE1cHg7IGZvbnQtd2VpZ2h0OiA3MDA7IGZpbGw6IHZhcigtLXRleHQtcHJpbWFyeSk7IH0KICAgIC5sZyAgeyBmb250LXNpemU6IDEwcHg7IGZpbGw6IHZhcigtLXRleHQtc2Vjb25kYXJ5KTsgfQogICAgLmxnYyB7IGZvbnQtc2l6ZTogMTBweDsgZmlsbDogdmFyKC0tdGV4dC1wcmltYXJ5KTsgdGV4dC1hbmNob3I6IG1pZGRsZTsgfQogICAgLmdhdGUgeyBmaWxsOiB2YXIoLS1zdXJmYWNlLTEpOyBzdHJva2U6IHZhcigtLXRleHQtYWNjZW50KTsgc3Ryb2tlLXdpZHRoOiAxLjU7IHN0cm9rZS1kYXNoYXJyYXk6IDMgMjsgfQogIDwvc3R5bGU+CgogIDxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxMzQwIiBoZWlnaHQ9Ijk2MCIgZmlsbD0idmFyKC0tc3VyZmFjZS0wKSIvPgogIDx0ZXh0IHg9IjE2IiB5PSIyMiIgY2xhc3M9ImhkIj5PcGVuU3BlYyDigJQgYWN0aXZpdGllcyAob3ZhbHMpIGFuZCBhcnRpZmFjdHMgKGJveGVzKTwvdGV4dD4KCiAgPHJlY3QgeD0iMzAiIHk9IjYwIiB3aWR0aD0iMTQyIiBoZWlnaHQ9IjY0IiByeD0iNyIgZmlsbD0idmFyKC0tc3VyZmFjZS0yKSIgc3Ryb2tlPSJ2YXIoLS10ZXh0LW11dGVkKSIgc3Ryb2tlLWRhc2hhcnJheT0iMyAzIi8+CiAgPHRleHQgeD0iMTAxIiB5PSI4MCIgY2xhc3M9InN0Ij4mIzE3MTt2b2xhdGlsZSYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9Ijk3IiBjbGFzcz0idCI+bWVtb3J5PC90ZXh0PgogIDx0ZXh0IHg9IjEwMSIgeT0iMTEyIiBjbGFzcz0icyI+dW5kZXJzdGFuZGluZyBvZjwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjEyMyIgY2xhc3M9InMiPndoYXQgdG8gYnVpbGQ8L3RleHQ+CgogIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxOTAiIHJ4PSI3MiIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgPHRleHQgeD0iMTAxIiB5PSIxOTUiIGNsYXNzPSJ0Ij5leHBsb3JlPC90ZXh0PgogIDxwYXRoIGQ9Ik0xMDEsMTY0IEwxMDEsMTMwIiBjbGFzcz0id3IiLz4KICA8cGF0aCBkPSJNMTAxLDIxNiBMMTAxLDI5NiIgY2xhc3M9InJkIi8+CgogIDxyZWN0IHg9IjMwIiB5PSIzMDIiIHdpZHRoPSIxNDIiIGhlaWdodD0iNTgiIHJ4PSI3IiBjbGFzcz0iYXJ0IiBzdHJva2UtZGFzaGFycmF5PSI1IDQiLz4KICA8dGV4dCB4PSIxMDEiIHk9IjMyMSIgY2xhc3M9InN0Ij4mIzE3MTtvcHRpb25hbCYjMTg3OzwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjMzOCIgY2xhc3M9InQiPkdpdEh1YiBJc3N1ZTwvdGV4dD4KICA8dGV4dCB4PSIxMDEiIHk9IjM1MyIgY2xhc3M9InMiPnRoZSBwYWluPC90ZXh0PgogIDxwYXRoIGQ9Ik0yMzYsMzIwIEwxNzgsMzIwIiBjbGFzcz0icmQiLz4KICA8cGF0aCBkPSJNMjM2LDkyIEwxNzgsOTIiIGNsYXNzPSJyZCIvPgogIDxwYXRoIGQ9Ik01ODAsODY0IEw1ODAsODk2IEwxMDEsODk2IEwxMDEsMzY2IiBjbGFzcz0id3IiLz4KCiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTgwLDApIj4KICAgIDxyZWN0IHg9IjYwIiB5PSIxMDQiIHdpZHRoPSI3NjAiIGhlaWdodD0iNTE2IiByeD0iMTYiIGNsYXNzPSJncnAiLz4KICAgIDx0ZXh0IHg9Ijc0IiB5PSIxMjYiIGNsYXNzPSJnbCI+cHJvcG9zZTwvdGV4dD4KCiAgICA8cmVjdCB4PSIyMDAiIHk9IjQyIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjUwIiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI2NCIgY2xhc3M9InQiPm9wZW5zcGVjL3NwZWNzLzwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iODEiIGNsYXNzPSJzIj5jdXJyZW50IHRydXRoIOKAlCBob3cgbWFpbiBiZWhhdmVzPC90ZXh0PgoKICAgIDxlbGxpcHNlIGN4PSIzMjAiIGN5PSIxNTAiIHJ4PSI3OCIgcnk9IjMwIiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjE0NiIgY2xhc3M9InN0Ij4mIzE3MTtlbnRyeSBwb2ludCYjMTg3OzwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iMTYzIiBjbGFzcz0idCI+bmV3PC90ZXh0PgogICAgPHBhdGggZD0iTTMyMCwxMjAgTDMyMCw5NiIgY2xhc3M9InJkIi8+CiAgICA8cGF0aCBkPSJNMzIwLDE4MCBMMzIwLDIwNiIgY2xhc3M9IndyIi8+CgogICAgPHJlY3QgeD0iMjEwIiB5PSIyMTIiIHdpZHRoPSIyMjAiIGhlaWdodD0iNDYiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjIzMiIgY2xhc3M9InQiPnByb3Bvc2FsLm1kPC90ZXh0PgogICAgPHRleHQgeD0iMzIwIiB5PSIyNDgiIGNsYXNzPSJzIj53aHkgKyBzY29wZTwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iMTc1IiBjeT0iMzIwIiByeD0iODAiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iMTc1IiB5PSIzMjUiIGNsYXNzPSJ0Ij53cml0ZSBzcGVjPC90ZXh0PgogICAgPGVsbGlwc2UgY3g9IjQ3MCIgY3k9IjMyMCIgcng9IjgwIiByeT0iMjYiIGNsYXNzPSJhY3QiLz4KICAgIDx0ZXh0IHg9IjQ3MCIgeT0iMzI1IiBjbGFzcz0idCI+d3JpdGUgZGVzaWduPC90ZXh0PgogICAgPHBhdGggZD0iTTIwNSwzMDAgTDI1OCwyNjIiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTQ0MCwzMDAgTDM4NywyNjIiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTE3NSwzNDYgTDE3NSwzODAiIGNsYXNzPSJ3ciIvPgogICAgPHBhdGggZD0iTTQ3MCwzNDYgTDQ3MCwzODAiIGNsYXNzPSJ3ciIvPgoKICAgIDxyZWN0IHg9IjcwIiB5PSIzODYiIHdpZHRoPSIyMTAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSIxNzUiIHk9IjQwNyIgY2xhc3M9InQiPnNwZWNzLyBkZWx0YTwvdGV4dD4KICAgIDx0ZXh0IHg9IjE3NSIgeT0iNDI0IiBjbGFzcz0icyI+QURERUQgLyBNT0RJRklFRCAvIFJFTU9WRUQ8L3RleHQ+CiAgICA8cmVjdCB4PSIzNzAiIHk9IjM4NiIgd2lkdGg9IjIwMCIgaGVpZ2h0PSI1MiIgcng9IjciIGNsYXNzPSJhcnQiLz4KICAgIDx0ZXh0IHg9IjQ3MCIgeT0iNDA3IiBjbGFzcz0idCI+ZGVzaWduLm1kPC90ZXh0PgogICAgPHRleHQgeD0iNDcwIiB5PSI0MjQiIGNsYXNzPSJzIj5pbnRlcm5hbCBhcHByb2FjaDwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iNzAwIiBjeT0iMzIwIiByeD0iODgiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iNzAwIiB5PSIzMjUiIGNsYXNzPSJ0Ij53cml0ZSBwcmluY2lwbGVzPC90ZXh0PgogICAgPHBhdGggZD0iTTYyOCwzMDQgTDQzNiwyNDAiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTcwMCwzNDYgTDcwMCwzODAiIGNsYXNzPSJ3ciIvPgogICAgPHJlY3QgeD0iNjA1IiB5PSIzODYiIHdpZHRoPSIxOTAiIGhlaWdodD0iNTIiIHJ4PSI3IiBjbGFzcz0iYXJ0Ii8+CiAgICA8dGV4dCB4PSI3MDAiIHk9IjQwNyIgY2xhc3M9InQiPmNvbmNlcHRzIGRvY3M8L3RleHQ+CiAgICA8dGV4dCB4PSI3MDAiIHk9IjQyNCIgY2xhc3M9InMiPnByaW5jaXBsZXMgKyBtZWNoYW5pc21zPC90ZXh0PgoKICAgIDxlbGxpcHNlIGN4PSIzMjAiIGN5PSI0OTgiIHJ4PSI3OCIgcnk9IjI2IiBjbGFzcz0iYWN0Ii8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjUwMyIgY2xhc3M9InQiPndyaXRlIHRhc2tzPC90ZXh0PgogICAgPHBhdGggZD0iTTI2OCw0ODYgTDE5Niw0NDYiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTM3NCw0ODYgTDQ0OCw0NDYiIGNsYXNzPSJyZCIvPgogICAgPHBhdGggZD0iTTMyMCw1MjQgTDMyMCw1NTQiIGNsYXNzPSJ3ciIvPgoKICAgIDxyZWN0IHg9IjIxNSIgeT0iNTYwIiB3aWR0aD0iMjEwIiBoZWlnaHQ9IjQ2IiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI1ODAiIGNsYXNzPSJ0Ij50YXNrcy5tZDwvdGV4dD4KICAgIDx0ZXh0IHg9IjMyMCIgeT0iNTk2IiBjbGFzcz0icyI+LSBbIF0gY2hlY2tib3hlczwvdGV4dD4KCiAgICA8ZWxsaXBzZSBjeD0iMzIwIiBjeT0iNzA0IiByeD0iODgiIHJ5PSIyNiIgY2xhc3M9ImFjdCIvPgogICAgPHRleHQgeD0iMzIwIiB5PSI3MDkiIGNsYXNzPSJ0Ij5hcHBseTwvdGV4dD4KICAgIDxwYXRoIGQ9Ik0yOTYsNjc4IEwyOTYsNjEwIiBjbGFzcz0icmQiLz4KICAgIDxwYXRoIGQ9Ik0zNDgsNjc4IEwzNDgsNjEwIiBjbGFzcz0id3IiLz4KICAgIDxyZWN0IHg9IjI1MCIgeT0iNjMyIiB3aWR0aD0iMTQwIiBoZWlnaHQ9IjI2IiByeD0iMTMiIGNsYXNzPSJnYXRlIi8+CiAgICA8dGV4dCB4PSIzMjAiIHk9IjY0OSIgY2xhc3M9ImxnYyI+cGxhbi1hcHByb3ZlZDwvdGV4dD4KICAgIDxwYXRoIGQ9Ik00MTAsNzAwIEw0NjQsNzAwIiBjbGFzcz0id3IiLz4KICAgIDxyZWN0IHg9IjQ3MCIgeT0iNjc4IiB3aWR0aD0iMTYwIiBoZWlnaHQ9IjQ4IiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iNTUwIiB5PSI2OTgiIGNsYXNzPSJ0Ij5zb3VyY2UgY29kZTwvdGV4dD4KICAgIDx0ZXh0IHg9IjU1MCIgeT0iNzE0IiBjbGFzcz0icyI+aW50ZXJuYWwvLCBhdXRvdGVzdC88L3RleHQ+CiAgICA8cGF0aCBkPSJNMjMyLDcwNiBMNDQsNzA2IEw0NCw0MjQgTDYyLDQyNCIgY2xhc3M9InJkIi8+CgogICAgPGVsbGlwc2UgY3g9IjQwMCIgY3k9IjgzOCIgcng9Ijc4IiByeT0iMjYiIGNsYXNzPSJhY3QiLz4KICAgIDx0ZXh0IHg9IjQwMCIgeT0iODQzIiBjbGFzcz0idCI+YXJjaGl2ZTwvdGV4dD4KICAgIDxwYXRoIGQ9Ik00MDAsODY0IEw0MDAsODgwIEwxNiw4ODAgTDE2LDQwMCBMNjIsNDAwIiBjbGFzcz0icmQiLz4KICAgIDxwYXRoIGQ9Ik0zMjIsODM4IEwzMDYsODM4IiBjbGFzcz0id3IiLz4KICAgIDxyZWN0IHg9IjEyMCIgeT0iODEyIiB3aWR0aD0iMTgwIiBoZWlnaHQ9IjUyIiByeD0iNyIgY2xhc3M9ImFydCIvPgogICAgPHRleHQgeD0iMjEwIiB5PSI4MzMiIGNsYXNzPSJ0Ij5jaGFuZ2VzL2FyY2hpdmUvPC90ZXh0PgogICAgPHRleHQgeD0iMjEwIiB5PSI4NDkiIGNsYXNzPSJzIj4mbHQ7ZGF0ZSZndDstJmx0O2NoYW5nZS1pZCZndDsvPC90ZXh0PgogICAgPHBhdGggZD0iTTQ3OCw4MzIgTDg2MCw4MzIgTDg2MCw2NyBMNDQ4LDY3IiBjbGFzcz0id3IiLz4KICA8L2c+CgogIDxyZWN0IHg9IjEwNzAiIHk9IjI5NiIgd2lkdGg9IjI1MiIgaGVpZ2h0PSIxNTYiIHJ4PSI4IiBmaWxsPSJ2YXIoLS1zdXJmYWNlLTEpIiBzdHJva2U9InZhcigtLWJvcmRlcikiLz4KICA8cmVjdCB4PSIxMDcwIiB5PSIyOTYiIHdpZHRoPSI0IiBoZWlnaHQ9IjE1NiIgZmlsbD0idmFyKC0tdGV4dC1hY2NlbnQpIi8+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzE5IiBjbGFzcz0iY2giPnByb3Bvc2U8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzQyIiBjbGFzcz0iY20iPi9qcXBwLXByb3Bvc2U8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzU2IiBjbGFzcz0iY3MiPmFsbCBhcnRpZmFjdHMsIGluY2x1ZGluZyBjb25jZXB0cyBkb2NzPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjM3NiIgY2xhc3M9ImNtIj4vanFwcC1yZXZpc2U8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iMzkwIiBjbGFzcz0iY3MiPmFtZW5kIHRoZSBwbGFuLCByZWJhc2UgdGhlIHN0YWNrPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjQxMiIgY2xhc3M9ImNiIj5wbGFuIFBSIOKAlCBib3R0b20gb2YgdGhlIHN0YWNrPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjQyNyIgY2xhc3M9ImNzIj5sYWJlbCBpdCBwbGFuLWFwcHJvdmVkIHdoZW4gYWdyZWVkPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjQ0MSIgY2xhc3M9ImNzIj5uZXZlciBtZXJnZWQgb24gaXRzIG93bjwvdGV4dD4KCiAgPHJlY3QgeD0iMTA3MCIgeT0iNjM2IiB3aWR0aD0iMjUyIiBoZWlnaHQ9IjE4MCIgcng9IjgiIGZpbGw9InZhcigtLXN1cmZhY2UtMSkiIHN0cm9rZT0idmFyKC0tYm9yZGVyKSIvPgogIDxyZWN0IHg9IjEwNzAiIHk9IjYzNiIgd2lkdGg9IjQiIGhlaWdodD0iMTgwIiBmaWxsPSJ2YXIoLS10ZXh0LWFjY2VudCkiLz4KICA8dGV4dCB4PSIxMDg2IiB5PSI2NTkiIGNsYXNzPSJjaCI+aW1wbGVtZW50PC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjY4MiIgY2xhc3M9ImNtIj4vanFwcC1pbXBsZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iNzAwIiBjbGFzcz0iY3MiPmFwcGx5OiBlYWNoIHBoYXNlLCB0aWNrIGl0cyBib3hlczwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI3MTYiIGNsYXNzPSJjYiI+cGhhc2UgUFJzIOKAlCBzdGFja2VkIG9uIHRoZSBwbGFuPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9IjczMCIgY2xhc3M9ImNzIj5vbmx5IGFmdGVyIHBsYW4tYXBwcm92ZWQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iNzUwIiBjbGFzcz0iY3MiPmFyY2hpdmU6IGFmdGVyIHRoZSBsYXN0IHBoYXNlLDwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI3NjQiIGNsYXNzPSJjcyI+ZGVsdGEgbWVyZ2VkIGludG8gb3BlbnNwZWMvc3BlY3MvPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9Ijc4MiIgY2xhc3M9ImNiIj5hcmNoaXZlIFBSIOKAlCB0b3Agb2YgdGhlIHN0YWNrPC90ZXh0PgogIDx0ZXh0IHg9IjEwODYiIHk9Ijc5OCIgY2xhc3M9ImNzIj5jb252ZXJnZSwgdGhlbiBtYXJrIHRoZSBzdGFjayByZWFkeTwvdGV4dD4KCiAgPHJlY3QgeD0iMTA3MCIgeT0iODMyIiB3aWR0aD0iMjUyIiBoZWlnaHQ9IjkyIiByeD0iOCIgZmlsbD0idmFyKC0tc3VyZmFjZS0xKSIgc3Ryb2tlPSJ2YXIoLS1ib3JkZXIpIi8+CiAgPHJlY3QgeD0iMTA3MCIgeT0iODMyIiB3aWR0aD0iNCIgaGVpZ2h0PSI5MiIgZmlsbD0idmFyKC0tdGV4dC1hY2NlbnQpIi8+CiAgPHRleHQgeD0iMTA4NiIgeT0iODU1IiBjbGFzcz0iY2giPmxhbmQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iODc4IiBjbGFzcz0iY20iPi9qcXBwLWxhbmQ8L3RleHQ+CiAgPHRleHQgeD0iMTA4NiIgeT0iODkyIiBjbGFzcz0iY3MiPm1lcmdlIHRoZSByZWFkeSBzdGFjayBpbnRvIG1haW4gYXQgb25jZTwvdGV4dD4KICA8dGV4dCB4PSIxMDg2IiB5PSI5MTAiIGNsYXNzPSJjcyI+Y2xvc2UgdGhlIGlzc3VlIHdpdGggYSBwb2ludGVyPC90ZXh0PgoKICA8ZWxsaXBzZSBjeD0iNjIiIGN5PSI5MzAiIHJ4PSIzMiIgcnk9IjEzIiBjbGFzcz0iYWN0Ii8+CiAgPHRleHQgeD0iNjIiIHk9IjkzNCIgY2xhc3M9ImxnYyI+YWN0aXZpdHk8L3RleHQ+CiAgPHJlY3QgeD0iMTIyIiB5PSI5MTciIHdpZHRoPSI3MCIgaGVpZ2h0PSIyNiIgcng9IjUiIGNsYXNzPSJhcnQiLz4KICA8dGV4dCB4PSIxNTciIHk9IjkzNCIgY2xhc3M9ImxnYyI+YXJ0aWZhY3Q8L3RleHQ+CiAgPHBhdGggZD0iTTIxNiw5MzAgTDI2OCw5MzAiIGNsYXNzPSJyZCIvPgogIDx0ZXh0IHg9IjI5OCIgeT0iOTM0IiBjbGFzcz0ibGciPnJlYWRzPC90ZXh0PgogIDxwYXRoIGQ9Ik0zNDgsOTMwIEw0MDAsOTMwIiBjbGFzcz0id3IiLz4KICA8dGV4dCB4PSI0MzAiIHk9IjkzNCIgY2xhc3M9ImxnIj53cml0ZXM8L3RleHQ+CiAgPHJlY3QgeD0iNDkwIiB5PSI5MTciIHdpZHRoPSI3MCIgaGVpZ2h0PSIyNiIgcng9IjEzIiBjbGFzcz0iZ2F0ZSIvPgogIDx0ZXh0IHg9IjUyNSIgeT0iOTM0IiBjbGFzcz0ibGdjIj5nYXRlPC90ZXh0Pgo8L3N2Zz4K" alt="OpenSpec workflow" width="1340"/>
 </div>
 </div>
 <div class="paragraph">
@@ -1759,18 +2010,22 @@ For a stack without one, the user has said that its last pull request is finishe
 <li>
 <p>CI passed on every pull request of the stack (<code>gh pr checks &lt;number&gt;</code>).</p>
 </li>
+<li>
+<p>The stack is converged (see <a href="#_converging_reviews">Converging Reviews</a>).</p>
+</li>
 </ul>
 </div>
 <div class="paragraph">
 <p>Whoever first notices that a stack is ready to land marks every pull request of it ready for review with <code>gh pr ready &lt;number&gt;</code>, without waiting to be asked.
-Typical moments are CI finishing on the archive pull request, <code>plan-approved</code> being added again to a finished stack, and CI passing again after a fix.
+Typical moments are <code>/jqpp-converge</code> finishing after the archive pull request was opened, <code>plan-approved</code> being added again to a finished stack, and CI passing again after a fix.
 Marking the stack ready is a separate step from landing it: it tells reviewers that the stack is complete, and lets GitHub report whether it is mergeable.
 <code>/jqpp-land</code> merges only a stack that is marked ready.
 A pull request that is marked ready could be merged on its own; never do that, but land the whole stack with <code>/jqpp-land</code>.</p>
 </div>
 <div class="paragraph">
 <p>When a stack that was marked ready stops being ready to land, mark every pull request of it as a draft again with <code>gh pr ready --undo &lt;number&gt;</code>.
-This happens when <code>/jqpp-revise</code> withdraws <code>plan-approved</code>, when a phase is reworked, or when CI fails.</p>
+This happens when <code>/jqpp-revise</code> withdraws <code>plan-approved</code>, when a phase is reworked, or when CI fails.
+A new review comment on a stack that is marked ready does not make it a draft again: run <code>/jqpp-converge</code>, and land only once it is converged again and no thread that a person started is left unresolved.</p>
 </div>
 <div class="paragraph">
 <p>A stack without an OpenSpec change, such as a change to the workflow itself, has no archive pull request: land it once its last phase is reviewed.</p>
@@ -1822,11 +2077,82 @@ Git cannot hold both <code>change/&lt;change-id&gt;</code> and <code>change/&lt;
 </div>
 </div>
 <div class="sect2">
+<h3 id="_converging_reviews">Converging Reviews</h3>
+<div class="paragraph">
+<p>A pull request is <strong>converged</strong> when every review comment on it has been fixed or answered, and the last AI review of it found nothing new.
+A stack is converged when every pull request of it is.
+<code>/jqpp-converge</code> brings a stack, or a pull request from <code>/jqpp-fix</code>, to that state, and is run again whenever new comments arrive.</p>
+</div>
+<div class="paragraph">
+<p>A <strong>review comment</strong> is any comment that reviews a pull request: an inline comment, the body of a review, or a comment on its conversation.
+It may come from a person or from an AI review, and both are handled the same way.</p>
+</div>
+<div class="paragraph">
+<p>An <strong>AI review</strong> is a review of a pull request by an AI agent.
+In Claude Code it is <code>/code-review --comment &lt;number&gt;</code> at its default level, which posts its findings as inline comments; another agent uses its own equivalent and posts its findings the same way, so that every finding can be read and answered on GitHub.
+It looks for defects in the code and tests, so that people can spend their attention where judgement is needed: the concepts documentation, the requirements, and the archive pull request (see <a href="#_what_is_written_where">What Is Written Where</a>).
+It does not replace their review.
+Each phase pull request gets one, against the branch below it, and so does a pull request from <code>/jqpp-fix</code>, against <code>main</code>.
+The plan pull request is argued by people under <code>plan-approved</code>, and the archive pull request is produced by OpenSpec’s archive workflow, so neither gets an AI review; comments that people leave on them are still handled.</p>
+</div>
+<div class="paragraph">
+<p><code>/jqpp-converge</code> works in rounds.
+Each round:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Waits until CI passed on every pull request involved, so that the AI review does not repeat what CI reports.</p>
+</li>
+<li>
+<p>Requests an AI review of each pull request that changed since its last one.</p>
+</li>
+<li>
+<p>Handles every review comment that has neither a fix nor an answer yet:</p>
+<div class="ulist">
+<ul>
+<li>
+<p>A real defect is fixed in the pull request it belongs to, and the reply names the commit.
+In a stack, the stack is then rebased with <code>gh stack rebase</code>.</p>
+</li>
+<li>
+<p>A comment that is not a defect, in the agent’s judgement, gets a reply saying why.</p>
+</li>
+<li>
+<p>A comment that would change what the plan says, including any comment on the plan pull request that asks for a change, is not acted on: the round stops, and the user is told to run <code>/jqpp-revise</code>.</p>
+</li>
+<li>
+<p>A question that only a person can settle, such as a choice of name or of scope, gets a reply that proposes an answer and asks the person to decide.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p>Resolves the threads of the AI review that it fixed or answered.
+It never resolves a thread that a person started: that person resolves it, or reopens the discussion.</p>
+</li>
+<li>
+<p>If the round changed anything, asks each person whose comment led to a fix to review again (<code>gh pr edit &lt;number&gt; --add-reviewer &lt;login&gt;</code>), and starts another round.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>It stops when a round finds nothing to handle, or after three rounds.
+The limit keeps an AI review that finds something new every time from looping; when it is reached, <code>/jqpp-converge</code> reports what is left, and the stack is not converged.
+<code>/jqpp-converge</code> does not wait for people: a person reviews again at their own pace, and their new comments are handled the next time it runs.</p>
+</div>
+<div class="paragraph">
+<p>Being converged is not enough to land.
+A thread that a person started blocks landing until that person resolves it, even when it has an answer: an answer is the agent’s view, and only the person can say that it settles their comment.
+So <code>/jqpp-land</code> refuses while any pull request of the stack has such a thread unresolved, and a pull request from <code>/jqpp-fix</code> is merged only once none is left on it.</p>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_continuous_integration">Continuous Integration</h3>
 <div class="paragraph">
 <p><code>.github/workflows/ci.yml</code> runs on every pull request, on every push to <code>main</code>, and every Monday on <code>main</code>.
 The weekly run catches new vulnerability advisories and new Go releases.
-It always runs to completion; a change that touches only documentation (<code><strong>.md</strong></code>, <code>.adoc</code>, <code>openspec/</code>, <code>tools/etc/docs/</code>) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.</p>
+It always runs to completion; a change that touches only documentation (<code><strong>.md</strong></code>, <code>.adoc</code>, <code>openspec/</code>, <code>tools/etc/docs/</code>) or agent tooling (<code>.agents/</code>, <code>.claude/</code>, <code>tools/bin/precheck</code>) skips the Go jobs instead of skipping the workflow, so a required check is never left waiting.</p>
 </div>
 <div class="ulist">
 <ul>
@@ -1878,6 +2204,10 @@ Configure a branch protection rule (or ruleset) for <code>main</code> that requi
 </div>
 <div class="paragraph">
 <p>Also require branches to be up to date before merging, so the checks ran against the code that will land.</p>
+</div>
+<div class="paragraph">
+<p>Also require conversation resolution before merging, so that GitHub itself refuses a merge while a review thread is unresolved (see <a href="#_converging_reviews">Converging Reviews</a>).
+This holds for threads of the AI review too, which <code>/jqpp-converge</code> resolves once it has fixed or answered them.</p>
 </div>
 </div>
 </div>
@@ -1946,8 +2276,11 @@ They wrap the OpenSpec skills and <code>gh stack</code>, so a contributor names 
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-implement</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Refuses unless the plan pull request carries <code>plan-approved</code>.
-Adds the next phase branch with <code>gh stack add</code>, implements the phase with OpenSpec’s apply workflow, and opens its pull request.
-When that phase ticks the last box of <code>tasks.md</code>, it also runs the archive step of <code>/jqpp-archive</code>: it archives the change on a top branch with OpenSpec’s archive workflow, opens the archive pull request, and, once CI passes on the stack, marks the stack ready (see <a href="#_ready_to_land">Ready to Land</a>).</p></td>
+Implements every remaining phase in turn: for each, adds the phase branch with <code>gh stack add</code>, implements the phase with OpenSpec’s apply workflow, and opens its pull request.
+After the phase that ticks the last box of <code>tasks.md</code>, it runs the archive step of <code>/jqpp-archive</code>: it archives the change on a top branch with OpenSpec’s archive workflow, opens the archive pull request, runs <code>/jqpp-converge</code> on the stack, and marks the stack ready (see <a href="#_ready_to_land">Ready to Land</a>).
+So once the plan is approved, one run, or just "do it", takes the change to a stack that is ready to land.
+<code>/jqpp-implement one</code> stops after the next phase instead.
+It stops early, and reports why, when a phase shows that the plan is wrong (suggesting <code>/jqpp-revise</code>), when a failing test or CI cannot be fixed within the phase, or when <code>/jqpp-converge</code> reaches its limit of rounds; the stack then stays as drafts.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-revise</code></p></td>
@@ -1958,17 +2291,23 @@ When that phase ticks the last box of <code>tasks.md</code>, it also runs the ar
 <td class="tableblock halign-left valign-top"><p class="tableblock">The archive step that <code>/jqpp-implement</code> runs after the last phase, also available on its own.
 Refuses unless every task is done.
 Archives the change on the archive branch, adding it if it is missing, and opens or updates the archive pull request as a draft.
-Once CI passes on the stack, marks the stack ready (see <a href="#_ready_to_land">Ready to Land</a>).
+Then runs <code>/jqpp-converge</code> on the stack and marks it ready (see <a href="#_ready_to_land">Ready to Land</a>).
 Run it by hand to archive again after <code>/jqpp-revise</code> has changed a delta that was already archived.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-land</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Refuses unless the stack is marked ready (see <a href="#_ready_to_land">Ready to Land</a>) and CI still passes on every pull request of it; after asking, merges the whole stack with <code>gh stack merge</code>.
+<td class="tableblock halign-left valign-top"><p class="tableblock">Refuses unless the stack is marked ready (see <a href="#_ready_to_land">Ready to Land</a>), CI still passes on every pull request of it, it is still converged, and no thread that a person started is unresolved; after asking, merges the whole stack with <code>gh stack merge</code>.
 Then closes the issue with a pointer to the specification.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-fix</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Runs <code>tools/bin/precheck</code>, creates a <code>&lt;type&gt;/&lt;slug&gt;-&lt;issue&gt;</code> branch from <code>main</code>, checks that the fix comes with a regression test, and opens one pull request.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Runs <code>tools/bin/precheck</code>, creates a <code>&lt;type&gt;/&lt;slug&gt;-&lt;issue&gt;</code> branch from <code>main</code>, checks that the fix comes with a regression test, and opens one pull request.
+Then runs <code>/jqpp-converge</code> on it.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/jqpp-converge</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Runs rounds of review on a stack or on a pull request from <code>/jqpp-fix</code>: waits for CI, requests an AI review of each pull request that changed, then fixes or answers every review comment, from people and from the AI review alike, until a round finds nothing or three rounds have run (see <a href="#_converging_reviews">Converging Reviews</a>).
+Stops and suggests <code>/jqpp-revise</code> when a comment would change the plan.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2660,7 +2999,7 @@ Use with <code>parent</code>, <code>parentof</code>, <code>ref</code>, or <code>
 </dd>
 <dt class="hdlist1"><strong>$curexpr</strong></dt>
 <dd>
-<p>The current path as a path expression string (e.g. <code>".foo.bar[0]"</code>).
+<p>The current path as a path expression string (e.g. <code>".foo.bar[0]"</code>); at the <a href="../concepts/terminology.html">root position</a> it is <code>"."</code>.
 Available only when evaluating a <strong>value</strong>; not set when evaluating a key.
 Useful for debugging or when you need the path in string form.</p>
 </dd>
@@ -2682,7 +3021,7 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>topatharray(path_expression_string)</code></p>
 </div>
 <div class="paragraph">
-<p>Converts a path expression string (e.g. <code>".foo.bar[0]"</code>) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). Useful for manipulating paths programmatically and passing them to <code>ref</code> or <code>parentof</code>.</p>
+<p>Converts a path expression string (e.g. <code>".foo.bar[0]"</code>) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). The path expression <code>.</code> (or the empty string) is the <a href="../concepts/terminology.html">root position</a>, and converts to <code>[]</code>. Useful for manipulating paths programmatically and passing them to <code>ref</code> or <code>parentof</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/topatharray/input.json</code></p>
@@ -2712,7 +3051,7 @@ Useful for debugging or when you need the path in string form.</p>
 <p><strong>Signature:</strong> <code>topathexpr(path_array)</code></p>
 </div>
 <div class="paragraph">
-<p>Converts a path array (slice of keys and indices) into a path expression string (e.g. <code>".foo.bar[0]"</code>). Non-alphanumeric keys are quoted in bracket notation.</p>
+<p>Converts a path array (slice of keys and indices) into a path expression string (e.g. <code>".foo.bar[0]"</code>). Non-alphanumeric keys, and the empty key, are quoted in bracket notation. The empty path array <code>[]</code>, the <a href="../concepts/terminology.html">root position</a>, converts to <code>"."</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>Example:</strong> <code>examples/builtins/topathexpr/input.json</code></p>
@@ -2933,6 +3272,73 @@ Used to implement “tagged” reference points in the tree.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_reflocal">reflocal</h4>
+<div class="paragraph">
+<p><strong>Signature:</strong> <code>reflocal(path_array)</code> or <code>reflocal(path_expression_string)</code></p>
+</div>
+<div class="paragraph">
+<p>Returns the value of a local node, an entry of the <code>$local</code> object at the root of a file.
+The first element of the path, or the first segment of the path expression, is the name of the local node; the rest of the path selects a value inside it.
+With a string, <code>reflocal</code> is the same as <code>reflocalexpr</code>.</p>
+</div>
+<div class="paragraph">
+<p>Local nodes never appear in the output, so they hold <em>auxiliary values</em>: data that expressions need but downstream tools must not see.</p>
+</div>
+<div class="paragraph">
+<p>The name is looked up in the context of the file in which the expression is written, as <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines.
+A file that pulls in another file through <code>$extends</code> can therefore override a local node that the other file’s expressions use.
+A function in a jq module uses the context of the expression that calls it.</p>
+</div>
+<div class="paragraph">
+<p>The value of a local node is evaluated once for each context, and the result is final and copied, like the result of <code>ref</code>.
+A local node has no position, so its expressions cannot use <code>$cur</code>, <code>$curexpr</code>, <code>parent</code>, or <code>reftag</code>; <code>parentof</code> with an explicit path and <code>ref</code> with a path from the root can be used.
+<code>readfile</code> in a local node resolves a filename as it does at any position.
+A name or path that is not found is an error, which <code>try …​ catch</code> can turn into a default; a value of <code>null</code> is found.
+<code>reflocal</code> cannot be used in a key.</p>
+</div>
+<div class="paragraph">
+<p><strong>Example:</strong> <code>examples/builtins/reflocal/input.json</code></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+  "$local": {
+    "db": {
+      "host": "db.example.com",
+      "port": 5432
+    }
+  },
+  "url": "eval:string:\"postgres://\" + reflocal([\"db\", \"host\"]) + \":\" + (reflocal(\".db.port\") | tostring)",
+  "pool": {
+    "port": "eval:number:reflocalexpr(\".db.port\")"
+  }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Result:</strong> the values are computed from the local node <code>db</code>, which does not appear in the output:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-json" data-lang="json">{
+  "pool": {
+    "port": 5432
+  },
+  "url": "postgres://db.example.com:5432"
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_reflocalexpr">reflocalexpr</h4>
+<div class="paragraph">
+<p><strong>Signature:</strong> <code>reflocalexpr(path_expression_string)</code></p>
+</div>
+<div class="paragraph">
+<p>Like <code>reflocal</code>, but takes only a path expression string (e.g. <code>".db.host"</code>), whose first segment is the name of the local node.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_reusing_a_structure">Reusing a structure</h4>
 <div class="paragraph">
 <p>A reference returns a value; it does not reuse the expressions of its target.
@@ -3104,10 +3510,10 @@ An unmarked child array still replaces the inherited array.</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>$local</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Local node definitions</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Defines reusable named objects inside the current file.
-Each local node is materialized into a temporary session-local file and can then be referenced by bare name from <code>$extends</code> or <code>$includes</code>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>$local</code> is removed from the final output.
-Local nodes are visible within the composed subtree of the defining file.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Defines <em>local nodes</em>, reusable named values, at the root of a file.
+A local node can be named in <code>$extends</code> or <code>$includes</code> like a file, and is found before a file with the same name.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>$local</code> is removed from the final output, and is an error anywhere but at the root of a file.
+Which local nodes a name refers to is decided by <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a>.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>"eval:&lt;jq-expr&gt;"</code> and <code>"eval:&lt;type&gt;:&lt;jq-expr&gt;"</code></p></td>
@@ -3135,14 +3541,14 @@ When evaluating a key, <code>$cur</code> points to the parent object.</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Evaluation order</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Resolution sequencing</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">jq++ first resolves file-level <code>$extends</code> / <code>$includes</code>, then materializes <code>$local</code>, then resolves nested <code>$extends</code> / <code>$includes</code>, then evaluates keys, and finally evaluates values.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">jq++ first takes <code>$local</code> out of each file and resolves file-level <code>$extends</code> / <code>$includes</code>, then resolves nested <code>$extends</code> / <code>$includes</code>, then evaluates keys, and finally evaluates values.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">This ordering makes precedence deterministic and ensures expressions see the fully composed structure.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>JF_PATH</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">File resolution</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Referenced files are resolved using jq++'s search path.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Resolution order is: current file directory → active local-node directories → <code>JF_PATH</code> entries.
+<td class="tableblock halign-left valign-top"><p class="tableblock">Resolution order is: local nodes in the context of the file → current file directory → <code>JF_PATH</code> entries.
 <code>JF_PATH</code> supplements, rather than replaces, relative resolution.</p></td>
 </tr>
 <tr>
@@ -3372,8 +3778,8 @@ Use <code>$super</code> when the goal is to append without overriding, or restru
 <div class="sect3">
 <h4 id="_local">$local</h4>
 <div class="paragraph">
-<p>Defines named local objects that can be referenced within the same file.
-Local nodes are materialized as temporary files during evaluation and removed from the output.</p>
+<p>Defines named <em>local nodes</em> at the root of a file.
+Local nodes never appear in the output.</p>
 </div>
 <div class="paragraph">
 <p><strong>Syntax</strong></p>
@@ -3399,8 +3805,49 @@ Local nodes are materialized as temporary files during evaluation and removed fr
 </div>
 </div>
 <div class="paragraph">
-<p>Local names are referenced in <code>$extends</code> or <code>$includes</code> by their bare name (without a file extension).
-The <code>$local</code> key itself is removed from the output.</p>
+<p>Local names are referenced in <code>$extends</code> or <code>$includes</code> by their bare name, and a local node is found before a file with the same name.
+A local node whose value is a string is read as a file with that name would be, in the format its extension selects; a name without an extension is read as JSON.
+The <code>$local</code> key itself is removed from the output.
+<code>$local</code> anywhere but at the root of a file is an error; write <code>raw:$local</code> for a literal key.</p>
+</div>
+<div class="paragraph">
+<p>An expression reads the value of a local node with <a href="builtins.html"><code>reflocal</code></a>, so a local node can hold an auxiliary value that expressions use but the output never contains.</p>
+</div>
+<div class="paragraph">
+<p><strong>Scope</strong></p>
+</div>
+<div class="paragraph">
+<p>A name is looked up in the <em>context</em> of the file in which it is written, as <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A file sees its own local nodes, the local nodes of the files it pulls in at its root, and the local nodes the files that pulled it in can see.</p>
+</li>
+<li>
+<p>A file never sees the local nodes of a file pulled in next to it, at the same node.</p>
+</li>
+<li>
+<p>A file pulled in at a nested node adds nothing to the scope, so names written inside that node cannot use its local nodes.</p>
+</li>
+<li>
+<p>Local nodes with the same name merge as content does: through <code>$extends</code> the puller’s local node wins, and through <code>$includes</code> the pulled file’s local node wins.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>In the following example, <code>a.json++</code> uses its own <code>db</code>, but when <code>r.json++</code> is run, the override in <code>r.json++</code> reaches it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>a.json++   {"$local": {"db": {"host": "a-db", "port": 5432}},
+            "conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++"],
+            "$local": {"db": {"host": "r-db"}}}
+
+output of r.json++   {"conn": {"host": "r-db", "port": 5432}}</code></pre>
+</div>
 </div>
 </div>
 </div>

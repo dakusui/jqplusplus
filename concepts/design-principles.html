@@ -446,6 +446,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_principle_3_declarative_structural_reuse">Principle 3 — Declarative Structural Reuse</a></li>
 <li><a href="#_principle_4_same_kind_merge">Principle 4 — Same-Kind Merge</a></li>
 <li><a href="#_principle_5_order_independent_evaluation">Principle 5 — Order-Independent Evaluation</a></li>
+<li><a href="#_principle_6_pull_chain_scope">Principle 6 — Pull-Chain Scope</a></li>
 </ul>
 </li>
 </ul>
@@ -456,7 +457,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <h2 id="_design_principles">Design Principles</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>JSON&#43;&#43; was designed around five principles.</p>
+<p>JSON&#43;&#43; was designed around six principles.</p>
 </div>
 <div class="sect2">
 <h3 id="_principle_1_completeness_and_compatibility">Principle 1 — Completeness and Compatibility</h3>
@@ -466,6 +467,7 @@ An important property of JSON&#43;&#43; is that it does not restrict the space o
 The <code>jq&#43;&#43;</code> evaluation function maps JSON&#43;&#43; documents to ordinary JSON documents.
 For any valid JSON document <em>J</em>, there exists a JSON&#43;&#43; document <em>X</em> such that jq&#43;&#43;(<em>X</em>) = <em>J</em>.
 In other words, the evaluation function is surjective onto JSON.
+This holds at the root as well: the root of a JSON&#43;&#43; document is a <a href="terminology.html">position</a> like any other and may be of any kind, so <em>J</em> need not be an object.
 This property ensures that JSON&#43;&#43; can generate any configuration expected by downstream systems, allowing <code>jq&#43;&#43;</code> to be introduced as a pre-processing step without reducing expressiveness.</p>
 </div>
 <div class="paragraph">
@@ -492,6 +494,11 @@ In practice this means that JSON&#43;&#43; concepts naturally extend to JSON-com
 </div>
 <div class="paragraph">
 <p>This also implies that the same extension concept naturally applies to other JSON-compatible formats such as YAML.</p>
+</div>
+<div class="paragraph">
+<p>A surface syntax that carries several values in one input maps onto the JSON data model as several values, not as one.
+A YAML stream of several documents is a sequence of <a href="terminology.html">input documents</a>, each of which is a JSON&#43;&#43; document of its own and is evaluated to its own JSON value.
+No input document is dropped, and none sees the content of another.</p>
 </div>
 </div>
 <div class="sect2">
@@ -569,6 +576,73 @@ In JSON&#43;&#43; it is expressed with structural composition: the expressions o
 jq&#43;&#43; meets it by evaluating each position on demand, the first time its value is needed, and remembering the result.</p>
 </div>
 </div>
+<div class="sect2">
+<h3 id="_principle_6_pull_chain_scope">Principle 6 — Pull-Chain Scope</h3>
+<div class="paragraph">
+<p><strong>A file sees what it defines, what it inherits, and what the files that pulled it in can see, but never what arrived alongside it:</strong>
+A <em>local node</em> is an entry of the <code>$local</code> object at the root of a file.
+Its name can be used in <code>$extends</code> and <code>$includes</code> like a file name, and its value can be read in an expression with <code>reflocal</code>.
+A file <em>pulls in</em> another file when it names it in <code>$extends</code> or <code>$includes</code>.
+The file that names it is the <em>puller</em>, and the node that holds the <code>$extends</code> or <code>$includes</code> is the <em>pulling node</em>.
+Files pulled in at the same pulling node are <em>siblings</em>.</p>
+</div>
+<div class="paragraph">
+<p>The <em>scope</em> of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as the file&#8217;s content.
+The <em>context</em> of a file is the set of local nodes that names written in that file can refer to:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The context of the file that is run is its scope.</p>
+</li>
+<li>
+<p>The context of a file that is pulled in is its scope combined with the puller&#8217;s context, where the puller&#8217;s context is computed without the files pulled in at the same pulling node.
+Where both define a name, the precedence follows content: through <code>$extends</code> the puller&#8217;s local node wins, and through <code>$includes</code> the pulled file&#8217;s local node wins.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The rule is the same for file-level and node-level pulls, and for every way of naming a local node.
+An expression is written in a file like any other value, so <code>reflocal</code> finds a name in the context of the file in which the expression is written, wherever the expression lands.
+A function in a jq module is treated as pulled in by the expression that calls it.</p>
+</div>
+<div class="paragraph">
+<p>An override in a file therefore reaches the structures and expressions it inherits, as an override in a subclass reaches the methods of its superclass that use it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>a.json++   {"$local": {"db": {"host": "a-db", "port": 5432}},
+            "conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++"],
+            "$local": {"db": {"host": "r-db"}}}
+
+output of r.json++   {"conn": {"host": "r-db", "port": 5432}}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Siblings, on the other hand, never see each other&#8217;s local nodes, so the meaning of a file never depends on which files are pulled in next to it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>a.json++   {"$local": {"db": {"host": "a-db"}}}
+
+b.json++   {"conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++", "b.json++"]}
+
+output of r.json++   error: db is not found</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The exclusion applies to the pulling node, not to the file.
+A file pulled in at several pulling nodes has one context for each, and every value keeps the context of the route by which it arrived.</p>
+</div>
+<div class="paragraph">
+<p>Principle 5 fixes where an expression is evaluated, and this principle fixes which local nodes a name refers to.
+Both are decided by how the document is composed, never by the order in which files are read or expressions are evaluated.</p>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -580,7 +654,7 @@ jq&#43;&#43; meets it by evaluating each position on demand, the first time its 
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-06 10:54:11 UTC
+Last updated 2026-12-09 10:48:29 UTC
 </div>
 </div>
 </body>

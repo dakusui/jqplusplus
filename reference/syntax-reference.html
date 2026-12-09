@@ -528,10 +528,10 @@ An unmarked child array still replaces the inherited array.</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>$local</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Local node definitions</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Defines reusable named objects inside the current file.
-Each local node is materialized into a temporary session-local file and can then be referenced by bare name from <code>$extends</code> or <code>$includes</code>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>$local</code> is removed from the final output.
-Local nodes are visible within the composed subtree of the defining file.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Defines <em>local nodes</em>, reusable named values, at the root of a file.
+A local node can be named in <code>$extends</code> or <code>$includes</code> like a file, and is found before a file with the same name.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>$local</code> is removed from the final output, and is an error anywhere but at the root of a file.
+Which local nodes a name refers to is decided by <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a>.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>"eval:&lt;jq-expr&gt;"</code> and <code>"eval:&lt;type&gt;:&lt;jq-expr&gt;"</code></p></td>
@@ -559,14 +559,14 @@ When evaluating a key, <code>$cur</code> points to the parent object.</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Evaluation order</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Resolution sequencing</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">jq&#43;&#43; first resolves file-level <code>$extends</code> / <code>$includes</code>, then materializes <code>$local</code>, then resolves nested <code>$extends</code> / <code>$includes</code>, then evaluates keys, and finally evaluates values.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">jq&#43;&#43; first takes <code>$local</code> out of each file and resolves file-level <code>$extends</code> / <code>$includes</code>, then resolves nested <code>$extends</code> / <code>$includes</code>, then evaluates keys, and finally evaluates values.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">This ordering makes precedence deterministic and ensures expressions see the fully composed structure.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>JF_PATH</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">File resolution</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Referenced files are resolved using jq&#43;&#43;'s search path.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Resolution order is: current file directory &#8594; active local-node directories &#8594; <code>JF_PATH</code> entries.
+<td class="tableblock halign-left valign-top"><p class="tableblock">Resolution order is: local nodes in the context of the file &#8594; current file directory &#8594; <code>JF_PATH</code> entries.
 <code>JF_PATH</code> supplements, rather than replaces, relative resolution.</p></td>
 </tr>
 <tr>
@@ -796,8 +796,8 @@ Use <code>$super</code> when the goal is to append without overriding, or restru
 <div class="sect3">
 <h4 id="_local">$local</h4>
 <div class="paragraph">
-<p>Defines named local objects that can be referenced within the same file.
-Local nodes are materialized as temporary files during evaluation and removed from the output.</p>
+<p>Defines named <em>local nodes</em> at the root of a file.
+Local nodes never appear in the output.</p>
 </div>
 <div class="paragraph">
 <p><strong>Syntax</strong></p>
@@ -823,8 +823,49 @@ Local nodes are materialized as temporary files during evaluation and removed fr
 </div>
 </div>
 <div class="paragraph">
-<p>Local names are referenced in <code>$extends</code> or <code>$includes</code> by their bare name (without a file extension).
-The <code>$local</code> key itself is removed from the output.</p>
+<p>Local names are referenced in <code>$extends</code> or <code>$includes</code> by their bare name, and a local node is found before a file with the same name.
+A local node whose value is a string is read as a file with that name would be, in the format its extension selects; a name without an extension is read as JSON.
+The <code>$local</code> key itself is removed from the output.
+<code>$local</code> anywhere but at the root of a file is an error; write <code>raw:$local</code> for a literal key.</p>
+</div>
+<div class="paragraph">
+<p>An expression reads the value of a local node with <a href="builtins.html"><code>reflocal</code></a>, so a local node can hold an auxiliary value that expressions use but the output never contains.</p>
+</div>
+<div class="paragraph">
+<p><strong>Scope</strong></p>
+</div>
+<div class="paragraph">
+<p>A name is looked up in the <em>context</em> of the file in which it is written, as <a href="../concepts/design-principles.html">Principle 6, Pull-Chain Scope</a> defines:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A file sees its own local nodes, the local nodes of the files it pulls in at its root, and the local nodes the files that pulled it in can see.</p>
+</li>
+<li>
+<p>A file never sees the local nodes of a file pulled in next to it, at the same node.</p>
+</li>
+<li>
+<p>A file pulled in at a nested node adds nothing to the scope, so names written inside that node cannot use its local nodes.</p>
+</li>
+<li>
+<p>Local nodes with the same name merge as content does: through <code>$extends</code> the puller&#8217;s local node wins, and through <code>$includes</code> the pulled file&#8217;s local node wins.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>In the following example, <code>a.json&#43;&#43;</code> uses its own <code>db</code>, but when <code>r.json&#43;&#43;</code> is run, the override in <code>r.json&#43;&#43;</code> reaches it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>a.json++   {"$local": {"db": {"host": "a-db", "port": 5432}},
+            "conn": {"$extends": ["db"]}}
+
+r.json++   {"$extends": ["a.json++"],
+            "$local": {"db": {"host": "r-db"}}}
+
+output of r.json++   {"conn": {"host": "r-db", "port": 5432}}</code></pre>
+</div>
 </div>
 </div>
 </div>
@@ -1353,7 +1394,7 @@ The <code>` suffix variants (`.json</code>, <code>.yaml++</code>, etc.) are trea
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-06 10:54:11 UTC
+Last updated 2026-12-09 10:48:29 UTC
 </div>
 </div>
 </body>
