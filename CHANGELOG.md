@@ -24,6 +24,8 @@
   - A local node is found before a file with the same name.
   - A file pulled in at a nested node no longer makes its local nodes visible to names written inside that node; pull it in at the root instead.
 - **BREAKING** `$local` anywhere but at the root of a file is an error; write `raw:$local` for a literal key.
+- **BREAKING** `yq++` emits the output of `jq++` unchanged: keys that start with `_` are no longer removed, and `jq` is no longer required ([#146](https://github.com/dakusui/jqplusplus/issues/146)).
+  Move a `_`-prefixed field that only held a value for expressions into `$local`, and read it with `reflocal`.
 - Local nodes are kept in memory instead of being written to a temporary session directory.
 
 ### Fixes

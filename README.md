@@ -130,16 +130,28 @@ together with file arguments is an error.
 
 ### YAML in, YAML out with `yq++`
 
-`yq++` is a YAML front-end for `jq++`: it runs `jq++`, strips private
-`_`-prefixed holder keys, and emits YAML. Because its job is YAML, stdin is
-treated as YAML by default (no `-t` needed):
+`yq++` is a YAML front-end for `jq++`: it runs `jq++` and emits its output,
+unchanged, as YAML. Because its job is YAML, stdin is treated as YAML by
+default (no `-t` needed):
 
 ```shell script
 $ yq++ config.yaml++          # resolve a YAML file, emit YAML
 $ yq++ < config.yaml          # same, from stdin
 ```
 
-`yq++` requires `jq`, plus either `ruby` or `python3` (with PyYAML) to emit YAML.
+`yq++` requires either `ruby` or `python3` (with PyYAML) to emit YAML.
+
+Keys that start with `_` are emitted like any other key. A value that is needed
+only while expressions are evaluated belongs in a local node, which never
+reaches the output, and is read with `reflocal`:
+
+```yaml
+$local:
+  port: 8080
+url: 'eval:string:"http://h:" + (reflocal(["port"]) | tostring)'
+```
+
+`yq++` emits `url: http://h:8080`.
 
 ## Project Structure
 
