@@ -30,6 +30,10 @@ In practice this means that JSON{plus}{plus} concepts naturally extend to JSON-c
 
 This also implies that the same extension concept naturally applies to other JSON-compatible formats such as YAML.
 
+A surface syntax that carries several values in one input maps onto the JSON data model as several values, not as one.
+A YAML stream of several documents is a sequence of link:terminology.html[input documents], each of which is a JSON{plus}{plus} document of its own and is evaluated to its own JSON value.
+No input document is dropped, and none sees the content of another.
+
 === Principle 3 — Declarative Structural Reuse
 
 JSON{plus}{plus} introduces explicit constructs for expressing structural reuse.

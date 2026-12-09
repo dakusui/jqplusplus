@@ -180,6 +180,10 @@ $ yq . -j in.yaml | jq++ | yq . -y
 ----
 
 `yq{plus}{plus}`, the YAML front end of `jq{plus}{plus}`, does the same in one command: it emits as YAML exactly the value that `jq{plus}{plus}` produces, and adds, drops, or renames nothing.
+
+A YAML file may hold several documents separated by `---`, as a Kubernetes bundle of a `Deployment` and a `Service` does.
+`jq{plus}{plus}` evaluates each of them as a separate link:terminology.html[input document] and prints one JSON value per input document, and `yq{plus}{plus}` emits them as a YAML stream of the same number of documents, in the same order.
+The same holds for several input files given on the command line.
 A value that is needed only while expressions are evaluated belongs in a link:terminology.html[local node] (`$local`), which never reaches the output and is read with `reflocal`, rather than in an ordinary field marked as auxiliary by its name: a name cannot tell such a field from data.
 
 === HOCON?

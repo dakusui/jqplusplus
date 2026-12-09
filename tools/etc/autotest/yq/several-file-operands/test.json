@@ -1,0 +1,1 @@
+{"testType": "yq", "inputs": ["a.yaml++", "b.yaml++"]}

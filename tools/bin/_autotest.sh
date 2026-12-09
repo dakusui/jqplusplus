@@ -12,13 +12,43 @@ export JF_BASEDIR
 # shellcheck disable=SC1090 source=lib/core.sh
 source "${JF_BASEDIR}/lib/core.sh"
 
+# Runs a command on the input of the case in directory $1, described by its
+# test.json $2, writing standard output to $3 and standard error to $4:
+#   "inputs": [...]  the files in the directory passed as operands, in order;
+#   "stdin": true    input.<ext> fed on standard input, with "args" as operands;
+#   otherwise        input.<ext> passed as the only operand.
+function _run_on_input() {
+  local _dirname="${1}" _testfile="${2}" _out="${3}" _err="${4}"
+  shift 4
+  local -a _operands=()
+  local _input i
+  _input="$(find "${_dirname}" -maxdepth 1 -name 'input.*' -print -quit)"
+  if [[ "$(jq -r '.inputs // empty | length' "${_testfile}")" == "" && -z "${_input}" ]]; then
+    echo "autotest: no input.* file and no \"inputs\" in ${_testfile}" >"${_err}"
+    return 2
+  fi
+  if [[ "$(jq -r '.inputs // empty | length' "${_testfile}")" != "" ]]; then
+    while IFS= read -r i; do
+      _operands+=("${_dirname}/${i}")
+    done < <(jq -r '.inputs[]' "${_testfile}")
+    "${@}" "${_operands[@]}" >"${_out}" 2>"${_err}"
+  elif [[ "$(jq -r '.stdin // false' "${_testfile}")" == "true" ]]; then
+    while IFS= read -r i; do
+      _operands+=("${i}")
+    done < <(jq -r '.args // [] | .[]' "${_testfile}")
+    "${@}" "${_operands[@]}" <"${_input}" >"${_out}" 2>"${_err}"
+  else
+    "${@}" "${_input}" >"${_out}" 2>"${_err}"
+  fi
+}
+
 function run_normal_test() {
   local _testfile="${1}"
   local _dirname
   local _diff
   local _ret=1
   _dirname="$(dirname ${_testfile})"
-  ${_JF} "${_dirname}/input.json" >"${_dirname}/test-output".json 2>"${_dirname}/test-error.txt" || return 1
+  _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.json" "${_dirname}/test-error.txt" "${_JF}" || return 1
   {
     diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff"
   }
@@ -35,44 +65,54 @@ function run_normal_test() {
   return ${_ret}
 }
 
-# Converts YAML on stdin to JSON with a plain YAML parser. jq++ is not used
+# Converts a YAML stream on stdin to JSON, one value per document, with a
+# plain YAML parser restricted to safe types, as safe_load is. jq++ is not used
 # here, because it would evaluate eval:, raw:, and reserved keywords that are
 # data in yq++'s output.
 function _yaml_to_json() {
   if command -v ruby >/dev/null 2>&1; then
-    ruby -ryaml -rjson -e 'puts JSON.dump(YAML.safe_load(STDIN.read))'
+    ruby -ryaml -rjson -e '
+      cl = Psych::ClassLoader::Restricted.new([], [])
+      YAML.parse_stream(STDIN.read).children.each do |d|
+        puts JSON.dump(Psych::Visitors::NoAliasRuby.new(Psych::ScalarScanner.new(cl), cl).accept(d.root))
+      end'
   elif command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import sys,json,yaml; json.dump(yaml.safe_load(sys.stdin), sys.stdout)'
+    python3 -c 'import sys,json,yaml; [print(json.dumps(d)) for d in yaml.safe_load_all(sys.stdin)]'
   else
     echo "need ruby or python3 to read YAML" >&2
     return 1
   fi
 }
 
-# Runs yq++ on input.yaml++ with the jq++ under test first on PATH, reads the
-# emitted YAML back with a plain YAML parser, and compares the value with
-# expected.json, so the result does not depend on how yq++ formats YAML.
+# Runs yq++ on the input of the case (see _run_on_input), with the jq++ under
+# test first on PATH, reads the emitted YAML stream back with a plain YAML
+# parser, and compares its values with expected.json, so the result does not
+# depend on how yq++ formats YAML.
 function run_yq_test() {
   local _testfile="${1}"
-  local _dirname
-  local _diff
-  local _ret=1
+  local _dirname _diff _emitter
+  local -a _emitters=()
+  local _ret=0
   _dirname="$(dirname "${_testfile}")"
-  PATH="$(dirname "${_JF}"):${PATH}" "${JF_BASEDIR}/bin/yq++" "${_dirname}/input.yaml++" >"${_dirname}/test-output.yaml" 2>"${_dirname}/test-error.txt" || return 1
-  _yaml_to_json <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
-  {
-    diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff"
+  command -v ruby >/dev/null 2>&1 && _emitters+=(ruby)
+  python3 -c 'import yaml' >/dev/null 2>&1 && _emitters+=(python3)
+  [[ ${#_emitters[@]} -gt 0 ]] || {
+    message "FAILED: need ruby or python3 with PyYAML"
+    return 1
   }
-  _diff=$(cat "${_dirname}/test-output.diff") || return 1
-  if [[ -z ${_diff} ]]; then
-    message "PASSED"
-    _ret=0
-  else
-    _ret=1
-    message "FAILED: diff--->
+  for _emitter in "${_emitters[@]}"; do
+    YQPP_EMITTER="${_emitter}" PATH="$(dirname "${_JF}"):${PATH}" _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.yaml" "${_dirname}/test-error.txt" "${JF_BASEDIR}/bin/yq++" || return 1
+    _yaml_to_json <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
+    diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff" || true
+    _diff=$(cat "${_dirname}/test-output.diff") || return 1
+    if [[ -n ${_diff} ]]; then
+      _ret=1
+      message "FAILED with ${_emitter}: diff--->
     ${_diff}
     ---"
-  fi
+    fi
+  done
+  [[ ${_ret} == 0 ]] && message "PASSED (${_emitters[*]})"
   return ${_ret}
 }
 
@@ -117,11 +157,16 @@ function run_negative_test() {
   local _dirname
   local _ret=1
   _dirname="$(dirname ${_testfile})"
-  ${_JF} "${_dirname}/input.json" >"${_dirname}/test-output".json 2>"${_dirname}/test-error.txt" && {
+  _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.json" "${_dirname}/test-error.txt" "${_JF}" && {
     message "ABNORMAL EXIT WAS EXPECTED BUT IT WAS NORMAL:<${_JF}>:<$?>"
     return 1
   }
   local _mismatches="${_dirname}/test-output.diff"
+  # An optional expected.json is the standard output printed before the failure.
+  [[ -e "${_dirname}/expected.json" ]] && {
+    diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >>"${_mismatches}" || true
+    [[ -s "${_mismatches}" ]] || rm -f "${_mismatches}"
+  }
   {
     local _expected _error i
     _error="$(cat "${_dirname}/test-error.txt")"
