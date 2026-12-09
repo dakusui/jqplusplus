@@ -35,6 +35,33 @@ function run_normal_test() {
   return ${_ret}
 }
 
+# Runs yq++ on input.yaml++ with the jq++ under test first on PATH, reads the
+# emitted YAML back with that jq++, and compares the value with expected.json,
+# so the result does not depend on which YAML emitter yq++ found.
+function run_yq_test() {
+  local _testfile="${1}"
+  local _dirname
+  local _diff
+  local _ret=1
+  _dirname="$(dirname "${_testfile}")"
+  PATH="$(dirname "${_JF}"):${PATH}" "${JF_BASEDIR}/bin/yq++" "${_dirname}/input.yaml++" >"${_dirname}/test-output.yaml" 2>"${_dirname}/test-error.txt" || return 1
+  ${_JF} -t yaml <"${_dirname}/test-output.yaml" >"${_dirname}/test-output.json" 2>>"${_dirname}/test-error.txt" || return 1
+  {
+    diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff"
+  }
+  _diff=$(cat "${_dirname}/test-output.diff") || return 1
+  if [[ -z ${_diff} ]]; then
+    message "PASSED"
+    _ret=0
+  else
+    _ret=1
+    message "FAILED: diff--->
+    ${_diff}
+    ---"
+  fi
+  return ${_ret}
+}
+
 function run_commandline_test() {
   local _testfile="${1}"
   local _dirname _diff _option

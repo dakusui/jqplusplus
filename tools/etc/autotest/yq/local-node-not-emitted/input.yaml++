@@ -1,0 +1,3 @@
+$local:
+  port: 8080
+url: 'eval:string:"http://h:" + (reflocal(["port"]) | tostring)'
