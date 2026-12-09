@@ -37,7 +37,8 @@ resolveRoot(value)
   |               inheritance, scope, node-level inheritance)
   |
   +-- other   --> node-level inheritance over the value, in an empty context
-                  (no $local, no file-level inheritance, no jq module)
+                  (no $local, no file-level inheritance, no jq module
+                  of its own; modules pulled in below it are kept)
 ```
 
 `readEntry`, used for every pulled-in name, keeps requiring an object root; its error now names the file or local node and the kind of the root (Decision 3).

@@ -16,7 +16,7 @@ The language now decides it. JSON++ syntax already works inside arrays (`{"a": [
 
 Not part of this change:
 
-- Any way to give a document whose root is not an object local nodes, jq modules, or file-level inheritance.
+- Any way to give a document whose root is not an object local nodes, file-level inheritance, or jq modules other than those that the objects in it pull in.
 - Pulling in a file whose root is not an object, for example to splice a top-level array into another array with `$super`.
 - Formats whose syntax cannot express a non-object root, such as TOML.
 

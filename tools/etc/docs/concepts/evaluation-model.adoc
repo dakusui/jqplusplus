@@ -138,7 +138,8 @@ What each stage does with the root depends on its kind:
 ----
 
 A document whose root is not an object therefore has no local nodes and no file-level inheritance, so its names are looked up only as files.
-An expression at its root, or anywhere outside the objects in it that pull in a `.jq` file, has no jq module to call.
+Nor does its root bring any jq module.
+The jq modules an expression can call are those that the objects in the document pull in by node-level inheritance; as in a document whose root is an object, every expression of the document can call them, wherever it is.
 This follows from where the keys that bring them are written; it is not a restriction added on top.
 
 An empty document is skipped, but a YAML document holding an explicit `null`, written `null` or `~`, is an input document whose value is `null`.
