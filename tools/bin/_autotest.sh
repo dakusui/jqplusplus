@@ -12,13 +12,39 @@ export JF_BASEDIR
 # shellcheck disable=SC1090 source=lib/core.sh
 source "${JF_BASEDIR}/lib/core.sh"
 
+# Runs a command on the input of the case in directory $1, described by its
+# test.json $2, writing standard output to $3 and standard error to $4:
+#   "inputs": [...]  the files in the directory passed as operands, in order;
+#   "stdin": true    input.<ext> fed on standard input, with "args" as operands;
+#   otherwise        input.<ext> passed as the only operand.
+function _run_on_input() {
+  local _dirname="${1}" _testfile="${2}" _out="${3}" _err="${4}"
+  shift 4
+  local -a _operands=()
+  local _input i
+  _input="$(find "${_dirname}" -maxdepth 1 -name 'input.*' -print -quit)"
+  if [[ "$(jq -r '.inputs // empty | length' "${_testfile}")" != "" ]]; then
+    while IFS= read -r i; do
+      _operands+=("${_dirname}/${i}")
+    done < <(jq -r '.inputs[]' "${_testfile}")
+    "${@}" "${_operands[@]}" >"${_out}" 2>"${_err}"
+  elif [[ "$(jq -r '.stdin // false' "${_testfile}")" == "true" ]]; then
+    while IFS= read -r i; do
+      _operands+=("${i}")
+    done < <(jq -r '.args // [] | .[]' "${_testfile}")
+    "${@}" "${_operands[@]}" <"${_input}" >"${_out}" 2>"${_err}"
+  else
+    "${@}" "${_input}" >"${_out}" 2>"${_err}"
+  fi
+}
+
 function run_normal_test() {
   local _testfile="${1}"
   local _dirname
   local _diff
   local _ret=1
   _dirname="$(dirname ${_testfile})"
-  ${_JF} "${_dirname}/input.json" >"${_dirname}/test-output".json 2>"${_dirname}/test-error.txt" || return 1
+  _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.json" "${_dirname}/test-error.txt" "${_JF}" || return 1
   {
     diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >"${_dirname}/test-output.diff"
   }
@@ -117,11 +143,16 @@ function run_negative_test() {
   local _dirname
   local _ret=1
   _dirname="$(dirname ${_testfile})"
-  ${_JF} "${_dirname}/input.json" >"${_dirname}/test-output".json 2>"${_dirname}/test-error.txt" && {
+  _run_on_input "${_dirname}" "${_testfile}" "${_dirname}/test-output.json" "${_dirname}/test-error.txt" "${_JF}" && {
     message "ABNORMAL EXIT WAS EXPECTED BUT IT WAS NORMAL:<${_JF}>:<$?>"
     return 1
   }
   local _mismatches="${_dirname}/test-output.diff"
+  # An optional expected.json is the standard output printed before the failure.
+  [[ -e "${_dirname}/expected.json" ]] && {
+    diff <(jq -S . "${_dirname}/expected.json") <(jq -S . "${_dirname}/test-output.json") >>"${_mismatches}" || true
+    [[ -s "${_mismatches}" ]] || rm -f "${_mismatches}"
+  }
   {
     local _expected _error i
     _error="$(cat "${_dirname}/test-error.txt")"

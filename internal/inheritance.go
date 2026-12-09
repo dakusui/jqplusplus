@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -18,11 +19,83 @@ func LoadAndResolveInheritances(baseDir string, filename string, searchPaths []s
 	if err != nil {
 		return nil, err
 	}
+	return finishEntry(nodeEntryValue)
+}
+
+func finishEntry(nodeEntryValue *NodeEntryValue) (*NodeEntryValue, error) {
 	unwrapNames(nodeEntryValue.Obj)
 	if err := GroundMarkers(nodeEntryValue.Obj); err != nil {
 		return nil, err
 	}
 	return nodeEntryValue, nil
+}
+
+// InputDocument is one input document of an input given to jq++. Number
+// counts the documents of a YAML stream from 1, empty ones included; it is 0
+// when the input was not split into several documents.
+type InputDocument struct {
+	Number  int
+	resolve func() (*NodeEntryValue, error)
+}
+
+// Resolve resolves the inheritances of the input document, with a node pool
+// of its own, so that nothing resolved for another input document is reused.
+func (d InputDocument) Resolve() (*NodeEntryValue, error) {
+	return d.resolve()
+}
+
+// LoadInputDocuments splits the input named filename, found as
+// LoadAndResolveInheritances finds it, into its input documents. Only a YAML
+// stream of more than one document is split: its non-empty documents become
+// input documents, and if it has none, one input document holds an empty
+// object. Any other input is one input document, resolved exactly as
+// LoadAndResolveInheritances resolves it.
+func LoadInputDocuments(baseDir string, filename string, searchPaths []string) ([]InputDocument, error) {
+	whole := []InputDocument{{resolve: func() (*NodeEntryValue, error) {
+		return LoadAndResolveInheritances(baseDir, filename, searchPaths)
+	}}}
+	absPath, err := ResolveFilePath(filepath.Clean(filename), baseDir, searchPaths)
+	if err != nil {
+		return whole, nil
+	}
+	if ft, ok := detectFileType(absPath); !ok || ft != YAML {
+		return whole, nil
+	}
+	data, err := os.ReadFile(absPath)
+	if err != nil {
+		return whole, nil
+	}
+	docs := parseYAMLDocuments(data)
+	if len(docs) <= 1 {
+		return whole, nil
+	}
+	var ret []InputDocument
+	for _, d := range docs {
+		if d.Empty {
+			continue
+		}
+		ret = append(ret, InputDocument{Number: d.Number, resolve: resolveYAMLDocument(baseDir, absPath, d, searchPaths)})
+	}
+	if len(ret) == 0 {
+		ret = append(ret, InputDocument{Number: docs[0].Number, resolve: resolveYAMLDocument(baseDir, absPath, yamlDocument{Value: map[string]any{}}, searchPaths)})
+	}
+	return ret, nil
+}
+
+func resolveYAMLDocument(baseDir string, absPath string, doc yamlDocument, searchPaths []string) func() (*NodeEntryValue, error) {
+	return func() (*NodeEntryValue, error) {
+		if doc.Err != nil {
+			return nil, doc.Err
+		}
+		pool := NewNodePool(baseDir, searchPaths)
+		resolved, err := pool.resolveContent(absPath, emptyContext(baseDir), Extends, func() (map[string]any, *JqModule, error) {
+			return DeepCopyAs(doc.Value), nil, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		return finishEntry(&NodeEntryValue{Obj: DeepCopyAs(resolved.obj), CompilerOptions: appendModules([]*JqModule{}, resolved.modules)})
+	}
 }
 
 // readEntry finds name in ctx, first as a local node and then as a file, and
@@ -70,22 +143,30 @@ func (p *NodePool) resolveFile(absPath string, lookup *Context, kind InheritType
 		slog.Debug("NodePool:CacheHit", "file", absPath, "lookup", lookup.id)
 		return resolved, nil
 	}
+	resolved, err := p.resolveContent(absPath, lookup, kind, func() (map[string]any, *JqModule, error) {
+		return ReadFileAsJSONObject(absPath)
+	})
+	if err != nil {
+		return nil, err
+	}
+	p.cache[key] = resolved
+	return resolved, nil
+}
+
+// resolveContent resolves the content that read returns, the content of the
+// file at absPath, in the context it is pulled into, lookup, through kind.
+func (p *NodePool) resolveContent(absPath string, lookup *Context, kind InheritType, read func() (map[string]any, *JqModule, error)) (*resolvedFile, error) {
 	resolvedBaseDir := filepath.Dir(absPath)
 	if loop := p.enter("file:"+absPath, absPath); loop != nil {
 		return nil, fmt.Errorf("circular inheritance detected: [%s]", formatCirculatingFileLoop(loop, resolvedBaseDir))
 	}
 	defer p.leave()
 
-	obj, compilerOption, err := ReadFileAsJSONObject(absPath)
+	obj, compilerOption, err := read()
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := p.resolveDocument(obj, compilerOptions(compilerOption), lookup, kind, resolvedBaseDir, absPath)
-	if err != nil {
-		return nil, err
-	}
-	p.cache[key] = resolved
-	return resolved, nil
+	return p.resolveDocument(obj, compilerOptions(compilerOption), lookup, kind, resolvedBaseDir, absPath)
 }
 
 // resolveDocument resolves the inheritances of obj, the content of a file in

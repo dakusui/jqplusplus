@@ -1,0 +1,7 @@
+$local:
+  base: {x: 1}
+$extends: [base]
+---
+$local:
+  base: {x: 2}
+$extends: [base]

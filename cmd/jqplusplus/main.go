@@ -186,19 +186,32 @@ func inputFiles(args []string, inputExt string) ([]internal.NodeEntryKey, func()
 func processNodeEntryKeys(in []internal.NodeEntryKey) int {
 	ret := 0
 	for _, eachNodeEntryKey := range in {
-		v, err := processNodeEntryKey(eachNodeEntryKey)
+		docs, err := internal.LoadInputDocuments(eachNodeEntryKey.BaseDir(), eachNodeEntryKey.Filename(), internal.SearchPaths())
 		if err != nil {
-			ret = 1
 			_, _ = os.Stderr.WriteString(fmt.Sprintf("ERROR: %s: in %v\n", err.Error(), eachNodeEntryKey))
-			break
+			return 1
 		}
-		_, err = os.Stdout.WriteString(v + "\n")
-		if err != nil {
-			ret = 1
-			break
+		for _, doc := range docs {
+			v, err := processInputDocument(eachNodeEntryKey, doc)
+			if err != nil {
+				_, _ = os.Stderr.WriteString(fmt.Sprintf("ERROR: %s: in %s\n", err.Error(), describeInputDocument(eachNodeEntryKey, doc)))
+				return 1
+			}
+			if _, err := os.Stdout.WriteString(v + "\n"); err != nil {
+				return 1
+			}
 		}
 	}
 	return ret
+}
+
+// describeInputDocument names doc for an error message: the input, and the
+// number of the document when the input was split into several.
+func describeInputDocument(key internal.NodeEntryKey, doc internal.InputDocument) string {
+	if doc.Number == 0 {
+		return key.String()
+	}
+	return fmt.Sprintf("%v: document %d", key, doc.Number)
 }
 
 func handleSymbolicLink(execPath string) error {
@@ -216,11 +229,28 @@ func handleSymbolicLink(execPath string) error {
 	return err
 }
 
+// processNodeEntryKey evaluates the input nodeEntryKey names as one input
+// document.
 func processNodeEntryKey(nodeEntryKey internal.NodeEntryKey) (string, error) {
 	nodeEntryValue, err := internal.LoadAndResolveInheritances(nodeEntryKey.BaseDir(), nodeEntryKey.Filename(), internal.SearchPaths())
 	if err != nil {
 		return "", err
 	}
+	return evaluate(nodeEntryKey, nodeEntryValue)
+}
+
+func processInputDocument(nodeEntryKey internal.NodeEntryKey, doc internal.InputDocument) (string, error) {
+	nodeEntryValue, err := doc.Resolve()
+	if err != nil {
+		return "", err
+	}
+	return evaluate(nodeEntryKey, nodeEntryValue)
+}
+
+// evaluate evaluates nodeEntryValue, whose inheritances are resolved, and
+// returns it as indented JSON.
+func evaluate(nodeEntryKey internal.NodeEntryKey, nodeEntryValue *internal.NodeEntryValue) (string, error) {
+	var err error
 	obj := nodeEntryValue.Obj
 	{
 		invocationSpec := internal.NewInvocationSpecBuilder().AddModules(nodeEntryValue.CompilerOptions...).Build()

@@ -1,8 +1,11 @@
 package internal
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -139,6 +142,72 @@ func parseYAML(data []byte) (any, *JqModule, error) {
 		return nil, nil, err
 	}
 	return m, nil, nil
+}
+
+// yamlDocument is one document of a YAML stream. Number counts every
+// document of the stream from 1, empty ones included. A document that holds
+// no node is Empty. Otherwise Value is its root mapping, or Err says why it
+// could not be read.
+type yamlDocument struct {
+	Number int
+	Empty  bool
+	Value  map[string]any
+	Err    error
+}
+
+// parseYAMLDocuments splits data into its YAML documents, in order. A
+// document that cannot be read is returned with its Err set and ends the
+// list, so that the documents before it can still be used.
+func parseYAMLDocuments(data []byte) []yamlDocument {
+	var ret []yamlDocument
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	for n := 1; ; n++ {
+		var node yaml.Node
+		err := dec.Decode(&node)
+		if errors.Is(err, io.EOF) {
+			return ret
+		}
+		if err != nil {
+			return append(ret, yamlDocument{Number: n, Err: err})
+		}
+		if isEmptyYAMLDocument(&node) {
+			ret = append(ret, yamlDocument{Number: n, Empty: true})
+			continue
+		}
+		root := node.Content[0]
+		if root.Kind != yaml.MappingNode {
+			return append(ret, yamlDocument{Number: n, Err: fmt.Errorf("expected JSON object, but got a YAML %s", yamlKindName(root))})
+		}
+		var m map[string]any
+		if err := root.Decode(&m); err != nil {
+			return append(ret, yamlDocument{Number: n, Err: err})
+		}
+		ret = append(ret, yamlDocument{Number: n, Value: m})
+	}
+}
+
+// isEmptyYAMLDocument tells whether node, a decoded document, holds no node:
+// the decoder reports such a document as a plain null scalar with no text,
+// unlike an explicit null written as "null" or "~".
+func isEmptyYAMLDocument(node *yaml.Node) bool {
+	if node.Kind != yaml.DocumentNode || len(node.Content) == 0 {
+		return true
+	}
+	c := node.Content[0]
+	return c.Kind == yaml.ScalarNode && c.Tag == "!!null" && c.Value == "" && c.Style == 0
+}
+
+func yamlKindName(node *yaml.Node) string {
+	switch node.Kind {
+	case yaml.SequenceNode:
+		return "sequence"
+	case yaml.ScalarNode:
+		return "scalar (" + strings.TrimPrefix(node.ShortTag(), "!!") + ")"
+	case yaml.AliasNode:
+		return "alias"
+	default:
+		return "node"
+	}
 }
 
 func readTOML(path string) (any, *JqModule, error) {

@@ -128,6 +128,28 @@ Supported types match the recognized file extensions: `json`, `yaml`/`yml`,
 to stdin — input from files is detected by its extension, so passing `-t`
 together with file arguments is an error.
 
+### Several documents and several files
+
+`jq++` prints one JSON value per input document. A YAML input, from a file or
+from stdin, may hold several documents separated by `---`, as a Kubernetes
+bundle does; each non-empty document is evaluated on its own and printed in
+order. Empty documents, such as the one after a trailing `---`, are skipped.
+Several files are printed one after another in the same way:
+
+```shell script
+$ printf 'a: 1\n---\nb: 2\n' | jq++ --input yaml
+{
+  "a": 1
+}
+{
+  "b": 2
+}
+```
+
+An input document cannot see the local nodes or values of the other documents
+of the same input. If one fails, `jq++` names the input and the number of the
+document, after printing the values of the documents before it.
+
 ### YAML in, YAML out with `yq++`
 
 `yq++` is a YAML front-end for `jq++`: it runs `jq++` and emits its output,

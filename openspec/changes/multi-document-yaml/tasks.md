@@ -1,10 +1,10 @@
 ## 1. `jq++` evaluates every input document
 
-- [ ] 1.1 Extend `tools/bin/_autotest.sh` as design.md Decision 5 describes for the `normal` and `negative` test types (`input.<ext>`, `stdin`, `inputs`, an optional `expected.json` for a negative case); verify every existing case still passes
-- [ ] 1.2 Add autotest cases under `tools/etc/autotest/input-documents/` for each scenario of the requirements "Every input document of a YAML input is evaluated", "Empty documents are skipped", "Input documents are evaluated independently", and "An error names the input document" in `specs/commands/input-documents/spec.md`; verify the multi-document cases fail on the unchanged `jq++`
-- [ ] 1.3 Add `parseYAMLDocuments` (design.md Decision 1) with unit tests for empty, comment-only, trailing-separator, and non-mapping documents
-- [ ] 1.4 Add `LoadInputDocuments` and resolve and evaluate each input document with its own node pool (Decision 2); name the document in errors (Decision 3); verify `make test`, `make build`, and `tools/bin/autotest` pass
-- [ ] 1.5 Update the README's input section and add the change to `CHANGELOG.md`
+- [x] 1.1 Extend `tools/bin/_autotest.sh` as design.md Decision 5 describes for the `normal` and `negative` test types (`input.<ext>`, `stdin`, `inputs`, an optional `expected.json` for a negative case); verify every existing case still passes
+- [x] 1.2 Add autotest cases under `tools/etc/autotest/input-documents/` for each scenario of the requirements "Every input document of a YAML input is evaluated", "Empty documents are skipped", "Input documents are evaluated independently", and "An error names the input document" in `specs/commands/input-documents/spec.md`; verify the multi-document cases fail on the unchanged `jq++`
+- [x] 1.3 Add `parseYAMLDocuments` (design.md Decision 1) with unit tests for empty, comment-only, trailing-separator, and non-mapping documents
+- [x] 1.4 Add `LoadInputDocuments` and resolve and evaluate each input document with its own node pool (Decision 2); name the document in errors (Decision 3); verify `make test`, `make build`, and `tools/bin/autotest` pass
+- [x] 1.5 Update the README's input section and add the change to `CHANGELOG.md`
 
 ## 2. A pulled-in file or local node holds at most one document
 
