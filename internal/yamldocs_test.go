@@ -137,6 +137,10 @@ func TestParseYAMLDocuments_NonStringKeysBelowRoot(t *testing.T) {
 			map[string]any{"a": map[string]any{"1": "v"}, "b": map[string]any{"1": "v"}}},
 		{"merge key", "a: &x {1: v}\nb: [{<<: *x, 2: w}]\n",
 			map[string]any{"a": map[string]any{"1": "v"}, "b": []any{map[string]any{"1": "v", "2": "w"}}}},
+		{"alias as a key keeps its anchored value's type", "a: &k 1\nb: [{*k : v}]\n",
+			map[string]any{"a": 1, "b": []any{map[string]any{"1": "v"}}}},
+		{"null key is dropped", "~: a\nb: [{~: x, 1: y}]\n",
+			map[string]any{"b": []any{map[string]any{"1": "y"}}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -154,10 +158,36 @@ func TestParseYAMLDocuments_NonStringKeysBelowRoot(t *testing.T) {
 // A collection used as a key is rejected below the root as it is at the root,
 // with an error that names the line.
 func TestParseYAMLDocuments_CollectionKeyBelowRoot(t *testing.T) {
-	for _, input := range []string{"[1, 2]: a\n", "a:\n  - [1, 2]: x\n"} {
+	cases := map[string]string{
+		"[1, 2]: a\n":                 "line 1: a sequence cannot be a mapping key",
+		"a:\n  - [1, 2]: x\n":         "line 2: a sequence cannot be a mapping key",
+		"a: &m {b: 1}\nc: {*m : x}\n": "line 2: a mapping cannot be a mapping key",
+		"a: [{1: x, '1': y}]\n":       "already defined",
+	}
+	for input, expected := range cases {
 		docs := parseYAMLDocuments([]byte(input))
-		if len(docs) != 1 || docs[0].Err == nil || !strings.Contains(docs[0].Err.Error(), "cannot unmarshal !!seq into string") {
-			t.Errorf("%q: expected an error for the collection key, got %+v", input, docs)
+		if len(docs) != 1 || docs[0].Err == nil || !strings.Contains(docs[0].Err.Error(), expected) {
+			t.Errorf("%q: expected an error containing %q, got %+v", input, expected, docs)
+		}
+	}
+}
+
+// The decoder's own checks still apply to aliases below the root: an anchor
+// whose value contains itself, and a document that expands too many aliases.
+func TestParseYAMLDocuments_AliasChecks(t *testing.T) {
+	bomb := "a: &a [x, x, x, x, x, x, x, x, x, x]\n"
+	for i := 1; i < 9; i++ {
+		prev, name := string(rune('a'+i-1)), string(rune('a'+i))
+		bomb += name + ": &" + name + " [" + strings.Repeat("*"+prev+", ", 9) + "*" + prev + "]\n"
+	}
+	cases := map[string]string{
+		"a: &a\n  b: *a\n": "anchor 'a' value contains itself",
+		bomb:               "excessive aliasing",
+	}
+	for input, expected := range cases {
+		docs := parseYAMLDocuments([]byte(input))
+		if len(docs) != 1 || docs[0].Err == nil || !strings.Contains(docs[0].Err.Error(), expected) {
+			t.Errorf("expected an error containing %q, got %+v", expected, docs)
 		}
 	}
 }

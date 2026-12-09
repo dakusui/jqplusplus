@@ -189,51 +189,87 @@ func parseYAMLDocuments(data []byte) []yamlDocument {
 			ret = append(ret, yamlDocument{Number: n, Empty: true})
 			continue
 		}
-		var v yamlValue
-		if err := node.Content[0].Decode(&v); err != nil {
+		root := node.Content[0]
+		var v any
+		if err := stringifyYAMLKeys(root); err != nil {
 			return append(ret, yamlDocument{Number: n, Err: err})
 		}
-		ret = append(ret, yamlDocument{Number: n, Value: v.v})
+		if err := root.Decode(&v); err != nil {
+			return append(ret, yamlDocument{Number: n, Err: err})
+		}
+		ret = append(ret, yamlDocument{Number: n, Value: v})
 	}
 }
 
-// yamlValue decodes a YAML node of any kind so that every mapping in it,
-// at any depth, becomes a map[string]any: a scalar key becomes the string
-// it is written as, and a collection used as a key is an error that names
-// its line. Left to itself, the decoder gives a mapping with a key that is
-// not a string as a map[any]any, which cannot be written as JSON.
-type yamlValue struct {
-	v any
-}
-
-func (y *yamlValue) UnmarshalYAML(node *yaml.Node) error {
-	switch node.Kind {
-	case yaml.AliasNode:
-		return y.UnmarshalYAML(node.Alias)
-	case yaml.MappingNode:
-		var m map[string]yamlValue
-		if err := node.Decode(&m); err != nil {
+// stringifyYAMLKeys makes every key of every mapping in the tree of node,
+// at any depth, a string, so that one decode gives map[string]any for each
+// mapping: left alone, the decoder gives a mapping with a key that is not a
+// string as a map[any]any, which cannot be written as JSON. A scalar key
+// becomes the string it is written as (1.5 stays "1.5"), a key that is null
+// is dropped, and a collection used as a key is an error that names its
+// line. This is how the decoder treats the keys of a mapping decoded into
+// map[string]any. The tree is changed in place, and each node is visited
+// once: aliases are not followed, since the nodes they refer to are in the
+// tree too, so the decoder alone expands them and keeps its checks against
+// cycles and excessive aliasing.
+func stringifyYAMLKeys(node *yaml.Node) error {
+	if node.Kind == yaml.MappingNode {
+		kept := node.Content[:0]
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			k, v := node.Content[i], node.Content[i+1]
+			if err := stringifyYAMLKeys(v); err != nil {
+				return err
+			}
+			key, err := stringYAMLKey(k)
+			if err != nil {
+				return err
+			}
+			if key != nil {
+				kept = append(kept, key, v)
+			}
+		}
+		node.Content = kept
+		return nil
+	}
+	for _, c := range node.Content {
+		if err := stringifyYAMLKeys(c); err != nil {
 			return err
 		}
-		ret := make(map[string]any, len(m))
-		for k, e := range m {
-			ret[k] = e.v
-		}
-		y.v = ret
-	case yaml.SequenceNode:
-		var s []yamlValue
-		if err := node.Decode(&s); err != nil {
-			return err
-		}
-		ret := make([]any, len(s))
-		for i, e := range s {
-			ret[i] = e.v
-		}
-		y.v = ret
-	default:
-		return node.Decode(&y.v)
 	}
 	return nil
+}
+
+// stringYAMLKey returns k as a key the decoder reads as a string, or nil for
+// a key that is null. A key that is an alias is replaced by a copy of the
+// scalar it refers to, so that the anchored value itself keeps its type.
+func stringYAMLKey(k *yaml.Node) (*yaml.Node, error) {
+	target := k
+	if k.Kind == yaml.AliasNode {
+		target = k.Alias
+	}
+	if target.Kind != yaml.ScalarNode {
+		return nil, fmt.Errorf("yaml: line %d: a %s cannot be a mapping key", k.Line, yamlKindName(target.Kind))
+	}
+	switch target.ShortTag() {
+	case "!!null":
+		return nil, nil
+	case "!!str", "!!merge", "!!binary":
+		return k, nil
+	}
+	ret := *target
+	ret.Tag, ret.Anchor = "!!str", ""
+	ret.Line, ret.Column = k.Line, k.Column
+	return &ret, nil
+}
+
+func yamlKindName(k yaml.Kind) string {
+	switch k {
+	case yaml.MappingNode:
+		return "mapping"
+	case yaml.SequenceNode:
+		return "sequence"
+	}
+	return "node"
 }
 
 // isEmptyYAMLDocument tells whether node, a decoded document, holds no node:

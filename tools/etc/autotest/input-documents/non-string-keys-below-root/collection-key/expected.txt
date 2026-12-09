@@ -1,1 +1,1 @@
-line 2: cannot unmarshal !!seq into string
+line 2: a sequence cannot be a mapping key
