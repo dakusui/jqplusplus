@@ -43,6 +43,8 @@ function check_relative_paths() {
   _dir="$(dirname "${_html}")"
   while IFS= read -r _path; do
     _path="${_path%%#*}"
+    _path="${_path%%\?*}"
+    _path="$(printf '%b' "${_path//%/\\x}")"
     [[ -z "${_path}" ]] && continue
     if [[ ! -e "${_dir}/${_path}" ]]; then
       message "" "missing: '${_path}' referenced from '${_html}'"
