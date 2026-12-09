@@ -173,7 +173,7 @@
   <text x="1086" y="716" class="cb">phase PRs — stacked on the plan</text>
   <text x="1086" y="730" class="cs">only after plan-approved; no autotest/</text>
   <text x="1086" y="750" class="cb">autotest PR — the last phase</text>
-  <text x="1086" y="764" class="cs">every autotest change; its one CI run</text>
+  <text x="1086" y="764" class="cs">all autotest changes; declared breaks only</text>
   <text x="1086" y="784" class="cs">archive: after the last phase,</text>
   <text x="1086" y="798" class="cs">delta merged into openspec/specs/</text>
   <text x="1086" y="816" class="cb">archive PR — top of the stack</text>
