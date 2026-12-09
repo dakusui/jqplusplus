@@ -139,20 +139,21 @@ func readYAML(path string) (any, *JqModule, error) {
 // parseYAML parses data as the content of one file or local node: it may
 // hold at most one non-empty document, and with none it is an empty object.
 func parseYAML(data []byte) (any, *JqModule, error) {
-	var ret map[string]any
+	var ret any
+	found := false
 	for _, d := range parseYAMLDocuments(data) {
 		switch {
 		case d.Err != nil:
 			return nil, nil, d.Err
 		case d.Empty:
 			continue
-		case ret != nil:
+		case found:
 			return nil, nil, fmt.Errorf("the YAML holds more than one document (document %d is the second one that is not empty); split it into one file per document", d.Number)
 		default:
-			ret = d.Value
+			ret, found = d.Value, true
 		}
 	}
-	if ret == nil {
+	if !found {
 		ret = map[string]any{}
 	}
 	return ret, nil, nil
@@ -160,12 +161,12 @@ func parseYAML(data []byte) (any, *JqModule, error) {
 
 // yamlDocument is one document of a YAML stream. Number counts every
 // document of the stream from 1, empty ones included. A document that holds
-// no node is Empty. Otherwise Value is its root mapping, or Err says why it
-// could not be read.
+// no node is Empty. Otherwise Value is its root, a value of any kind, or Err
+// says why it could not be read.
 type yamlDocument struct {
 	Number int
 	Empty  bool
-	Value  map[string]any
+	Value  any
 	Err    error
 }
 
@@ -189,14 +190,17 @@ func parseYAMLDocuments(data []byte) []yamlDocument {
 			continue
 		}
 		root := node.Content[0]
-		if root.Kind != yaml.MappingNode {
-			return append(ret, yamlDocument{Number: n, Err: fmt.Errorf("expected JSON object, but got a YAML %s", yamlKindName(root))})
-		}
-		var m map[string]any
-		if err := root.Decode(&m); err != nil {
+		var v any
+		if root.Kind == yaml.MappingNode {
+			var m map[string]any
+			if err := root.Decode(&m); err != nil {
+				return append(ret, yamlDocument{Number: n, Err: err})
+			}
+			v = m
+		} else if err := root.Decode(&v); err != nil {
 			return append(ret, yamlDocument{Number: n, Err: err})
 		}
-		ret = append(ret, yamlDocument{Number: n, Value: m})
+		ret = append(ret, yamlDocument{Number: n, Value: v})
 	}
 }
 
@@ -209,19 +213,6 @@ func isEmptyYAMLDocument(node *yaml.Node) bool {
 	}
 	c := node.Content[0]
 	return c.Kind == yaml.ScalarNode && c.Tag == "!!null" && c.Value == "" && c.Style == 0
-}
-
-func yamlKindName(node *yaml.Node) string {
-	switch node.Kind {
-	case yaml.SequenceNode:
-		return "sequence"
-	case yaml.ScalarNode:
-		return "scalar (" + strings.TrimPrefix(node.ShortTag(), "!!") + ")"
-	case yaml.AliasNode:
-		return "alias"
-	default:
-		return "node"
-	}
 }
 
 func readTOML(path string) (any, *JqModule, error) {
@@ -539,15 +530,19 @@ const (
 	// Add more policies as needed
 )
 
-// PathArrayToPathExpression converts a "path array" to a "path expression" string.
+// PathArrayToPathExpression converts a "path array" to a "path expression"
+// string. The empty path array, the path of the root position, is ".".
 func PathArrayToPathExpression(pathArray []any) (string, error) {
+	if len(pathArray) == 0 {
+		return ".", nil
+	}
 	var result string
 
 	for _, elem := range pathArray {
 		switch v := elem.(type) {
 		case string:
 			// Handle alphanumeric keys directly, quote and escape non-alphanumerical keys
-			if isAlphanumeric(v) {
+			if v != "" && isAlphanumeric(v) {
 				result += fmt.Sprintf(".%s", v)
 			} else {
 				// Quote keys if they contain special characters
@@ -565,9 +560,10 @@ func PathArrayToPathExpression(pathArray []any) (string, error) {
 	return result, nil
 }
 
-// PathExpressionToPathArray converts a "path expression" string to a "path array".
+// PathExpressionToPathArray converts a "path expression" string to a "path
+// array". Both "." and "" are the path of the root position, [].
 func PathExpressionToPathArray(pathExpr string) ([]any, error) {
-	var result []any
+	result := []any{}
 	var buffer string
 	inBracket := false
 	inQuotes := false

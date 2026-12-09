@@ -116,9 +116,38 @@ When an input document fails, the error names the input and the number of the do
 A file or a local node pulled in by `$extends` or `$includes` is not split: it must hold at most one non-empty document, and one with more is an error.
 One with no non-empty document contributes an empty object.
 
+*Document root*
+
+The root of an input document may be a value of any kind: an object, an array, a string, a number, a boolean, or `null`.
+The root is a link:terminology.html[position] like any other, the _root position_, and a root that is not an object means exactly what the same value means at any other position.
+What each stage does with the root depends on its kind:
+
+----
+ stage                      object root           array root             string root            number, boolean, null root
+ -------------------------  --------------------  ---------------------  ---------------------  --------------------------
+ 2  file-level inheritance  $extends, $includes   none: no root keys     none: no root keys     none: no root keys
+                            at the root
+ 3  scope of local nodes    $local at the root    empty                  empty                  empty
+ 4  node-level inheritance  objects below the     objects below the      none                   none
+                            root                  root
+ 5  key-side evaluation     keys of the root and  keys of objects below  none                   none
+                            of objects below it   the root
+ 6  value-side evaluation   each member at its    each element at its    eval: runs, raw: is    the value itself
+                            own position          own position           stripped
+ 7  output                  the value of the root position, whatever its kind
+----
+
+A document whose root is not an object therefore has no local nodes and no file-level inheritance, so its names are looked up only as files.
+Nor does its root bring any jq module.
+The jq modules an expression can call are those that the objects in the document pull in by node-level inheritance; as in a document whose root is an object, every expression of the document can call them, wherever it is.
+This follows from where the keys that bring them are written; it is not a restriction added on top.
+
+An empty document is skipped, but a YAML document holding an explicit `null`, written `null` or `~`, is an input document whose value is `null`.
+
 ==== Stage 2 — File-level inheritance
 
 `$extends` and `$includes` at the root of the current object are resolved.
+When the root of the document is not an object, there is nothing to resolve, and this stage and Stage 3 do nothing.
 Both directives are handled by the same underlying merge engine; the difference is in merge direction.
 
 *Resolving parents*
@@ -129,6 +158,10 @@ A `$local` key anywhere else is an error.
 For each name listed in `$extends` or `$includes`, `jq{plus}{plus}` first looks for a local node with that name, as Stage 3 describes, and otherwise resolves the name as a file against the search path (current file's directory → `JF_PATH`).
 It then recursively applies the full pipeline (stages 1–4) to that parent, in the context described in Stage 3.
 The result is cached in a _node pool_ so that each file is evaluated at most once per context, even when it is referenced from multiple places.
+
+A file or a local node that is pulled in must have an object root as it is written.
+A merge is defined only between values of the same link:terminology.html[kind] (link:design-principles.html[Principle 4]), so pulling a file whose root is an array or an atom into an object is an error that names the file or local node and the kind of its root.
+The kind is decided before any expression is evaluated: a file whose root is the string `"eval:object:..."` is a string here, not the object it would evaluate to.
 
 Circular inheritance chains are detected by tracking visited absolute paths.
 If a file that is already being resolved appears again in the chain, an error is reported immediately.
@@ -172,6 +205,7 @@ In other words, `$includes` fragments override everything that `$extends` and th
 
 A _local node_ is an entry of the `$local` object at the root of a file.
 Local nodes never appear in the output.
+A document whose root is not an object has no `$local` object, and its scope is empty.
 Which local nodes a name can refer to is decided by link:design-principles.html[Principle 6, Pull-Chain Scope]; this stage is where `jq{plus}{plus}` applies it.
 
 The _scope_ of a file is its own local nodes merged with the scopes of the files it pulls in at its root, with the same precedence as content.
@@ -200,7 +234,7 @@ Inside the definition of a local node, the local node's own name is a circular r
 
 ==== Stage 4 — Node-level inheritance
 
-After file-level inheritance is settled, the entire object is scanned for nested objects that themselves contain `$extends` or `$includes` keys.
+After file-level inheritance is settled, the entire document is scanned for objects that themselves contain `$extends` or `$includes` keys.
 These are resolved in _outermost-first_ order: a node at depth 1 is processed before a node at depth 2 that might be contained within it.
 
 The same merge engine, name lookup, caching, and circular-reference detection used in stage 2 apply here too.
@@ -209,7 +243,7 @@ Node-level inheritance therefore has exactly the same semantics as file-level in
 
 ==== Stage 5 — Key-side evaluation
 
-All keys in the resolved object that start with `eval:` or `raw:` are processed.
+All keys in the resolved document that start with `eval:` or `raw:` are processed.
 
 - A `raw:` key has its prefix stripped and is renamed to the remainder.
 - An `eval:` key is evaluated as a jq expression.
@@ -221,7 +255,8 @@ The stage therefore runs in a loop, decrementing a time-to-live counter (startin
 
 ==== Stage 6 — Value-side evaluation
 
-All string values in the object that start with `eval:` or `raw:` are evaluated, each at its own _position_, the path at which it appears in the composed document.
+All string values in the document that start with `eval:` or `raw:` are evaluated, each at its own _position_, the path at which it appears in the composed document.
+The root of the document is the link:terminology.html[root position], whose path array is `[]` and whose path expression is `.`; evaluation starts there, whatever the kind of the root.
 
 - A `raw:` value has its prefix stripped; the remaining string is the final value.
 - An `eval:` value is compiled and executed as a jq expression.
@@ -262,7 +297,7 @@ Circular references, where evaluating position A needs the value of A, are repor
 
 ==== Stage 7 — Output
 
-The fully resolved `map[string]any` object is serialised to JSON with two-space indentation and written to standard output.
+The value of the root position is serialised to JSON with two-space indentation and written to standard output.
 When multiple input files are provided on the command line, each is processed independently and its output is written in order.
 The output of `jq{plus}{plus}` is therefore a stream of JSON values: one per input document, in the order of the input documents within an input and of the inputs on the command line.
 Processing stops at the first input document that fails, after the values of the input documents before it have been written, and `jq{plus}{plus}` exits with a non-zero status.

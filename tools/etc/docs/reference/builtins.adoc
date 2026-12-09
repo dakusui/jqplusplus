@@ -9,7 +9,7 @@ jq++ injects the following variables into every `eval:` expression. They are ava
   Use with `parent`, `parentof`, `ref`, or `topathexpr` to navigate or refer to locations.
 
 *$curexpr*::
-  The current path as a path expression string (e.g. `".foo.bar[0]"`).
+  The current path as a path expression string (e.g. `".foo.bar[0]"`); at the link:../concepts/terminology.html[root position] it is `"."`.
   Available only when evaluating a *value*; not set when evaluating a key.
   Useful for debugging or when you need the path in string form.
 
@@ -23,7 +23,7 @@ jq++ provides builtin functions that are available inside `eval:` expressions. E
 
 *Signature:* `topatharray(path_expression_string)`
 
-Converts a path expression string (e.g. `".foo.bar[0]"`) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). Useful for manipulating paths programmatically and passing them to `ref` or `parentof`.
+Converts a path expression string (e.g. `".foo.bar[0]"`) into a path array: a JSON array of path segments (object keys as strings, array indices as integers). The path expression `.` (or the empty string) is the link:../concepts/terminology.html[root position], and converts to `[]`. Useful for manipulating paths programmatically and passing them to `ref` or `parentof`.
 
 *Example:* `examples/builtins/topatharray/input.json`
 
@@ -45,7 +45,7 @@ include::../examples/builtins/topatharray/input.json[]
 
 *Signature:* `topathexpr(path_array)`
 
-Converts a path array (slice of keys and indices) into a path expression string (e.g. `".foo.bar[0]"`). Non-alphanumeric keys are quoted in bracket notation.
+Converts a path array (slice of keys and indices) into a path expression string (e.g. `".foo.bar[0]"`). Non-alphanumeric keys, and the empty key, are quoted in bracket notation. The empty path array `[]`, the link:../concepts/terminology.html[root position], converts to `"."`.
 
 *Example:* `examples/builtins/topathexpr/input.json`
 

@@ -243,9 +243,9 @@ func processInputDocument(nodeEntryKey internal.NodeEntryKey, doc internal.Input
 
 // evaluate evaluates nodeEntryValue, whose inheritances are resolved, and
 // returns it as indented JSON.
-func evaluate(nodeEntryKey internal.NodeEntryKey, nodeEntryValue *internal.NodeEntryValue) (string, error) {
+func evaluate(nodeEntryKey internal.NodeEntryKey, nodeEntryValue *internal.Document) (string, error) {
 	var err error
-	obj := nodeEntryValue.Obj
+	obj := nodeEntryValue.Value
 	{
 		invocationSpec := internal.NewInvocationSpecBuilder().AddModules(nodeEntryValue.CompilerOptions...).Build()
 		obj, err = internal.ProcessKeySide(obj, 7, *invocationSpec, nodeEntryKey.BaseDir(), internal.SearchPaths())

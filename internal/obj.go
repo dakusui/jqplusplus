@@ -6,8 +6,8 @@ import (
 	"sort"
 )
 
-// Paths returns all JSON paths in `Obj` that satisfy `pred`.
-func Paths(obj map[string]any, pred func([]any) bool) [][]any {
+// Paths returns all JSON paths in obj, a value of any kind, that satisfy pred.
+func Paths(obj any, pred func([]any) bool) [][]any {
 	paths := walkAnyPath(nil, obj)
 	savedPaths := DeepCopyAs(paths)
 	// Sort paths in dictionary order

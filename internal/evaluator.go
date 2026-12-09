@@ -24,10 +24,11 @@ import (
 // copies the whole result once, when it hands it to its caller, so that code
 // outside the evaluator cannot change what the evaluator remembers.
 type Evaluator struct {
-	source map[string]any
+	// source is the document; its root may be a value of any kind.
+	source any
 	// input is source with every ContextString replaced by its text: the
 	// input (.) of every expression.
-	input          map[string]any
+	input          any
 	invocationSpec InvocationSpec
 	baseDir        string
 	searchPaths    []string
@@ -52,10 +53,10 @@ type pendingEntry struct {
 
 // NewEvaluator creates an evaluator for source, the document after key-side
 // evaluation and before value-side evaluation.
-func NewEvaluator(source map[string]any, invocationSpec InvocationSpec, baseDir string, searchPaths []string) *Evaluator {
+func NewEvaluator(source any, invocationSpec InvocationSpec, baseDir string, searchPaths []string) *Evaluator {
 	return &Evaluator{
 		source:         source,
-		input:          plainCopy(source).(map[string]any),
+		input:          plainCopy(source),
 		invocationSpec: invocationSpec,
 		baseDir:        baseDir,
 		searchPaths:    searchPaths,
@@ -65,12 +66,12 @@ func NewEvaluator(source map[string]any, invocationSpec InvocationSpec, baseDir 
 
 // Evaluate returns the whole document with every value-side position
 // evaluated, as a deep copy that the caller may change freely.
-func (e *Evaluator) Evaluate() (map[string]any, error) {
+func (e *Evaluator) Evaluate() (any, error) {
 	v, err := e.ValueAt([]any{})
 	if err != nil {
 		return nil, err
 	}
-	return DeepCopy(v).(map[string]any), nil
+	return DeepCopy(v), nil
 }
 
 // ValueAt returns the value of the position path, evaluating it if needed.

@@ -1,0 +1,1 @@
+{"$local": {"INT": 123}, "a": {"$extends": ["INT"]}}

@@ -18,7 +18,7 @@ b: 2
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": int(1), "b": int(2)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -34,7 +34,7 @@ func TestLoadAndResolveInheritancesWithToml_NoExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": int64(1), "b": int64(2)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -51,7 +51,7 @@ func TestLoadAndResolveInheritancesWithJSON5_NoExtends(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": float64(1), "b": float64(2)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -67,7 +67,7 @@ b = 2
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := map[string]interface{}{"a": int(1), "b": int(2)}
-	if !reflect.DeepEqual(result.Obj, expected) {
+	if !reflect.DeepEqual(result.Value, expected) {
 		t.Errorf("expected %v, got %v", expected, result)
 	}
 }
@@ -178,4 +178,44 @@ func TestMergeObjects(t *testing.T) {
 			t.Errorf("expected %v, got %v", expected2, result2)
 		}
 	})
+}
+
+func TestPathArrayToPathExpression_RootPositionIsDot(t *testing.T) {
+	for _, c := range []struct {
+		path []any
+		want string
+	}{
+		{[]any{}, "."},
+		{nil, "."},
+		{[]any{"a", 0}, ".a[0]"},
+		{[]any{""}, `[""]`},
+		{[]any{"a b"}, `["a b"]`},
+	} {
+		got, err := PathArrayToPathExpression(c.path)
+		if err != nil {
+			t.Fatalf("PathArrayToPathExpression(%v) failed: %v", c.path, err)
+		}
+		if got != c.want {
+			t.Errorf("PathArrayToPathExpression(%v) = %q, want %q", c.path, got, c.want)
+		}
+	}
+}
+
+func TestPathExpressionToPathArray_DotAndEmptyAreTheRootPosition(t *testing.T) {
+	for _, c := range []struct {
+		expr string
+		want []any
+	}{
+		{".", []any{}},
+		{"", []any{}},
+		{".a[0]", []any{"a", 0}},
+	} {
+		got, err := PathExpressionToPathArray(c.expr)
+		if err != nil {
+			t.Fatalf("PathExpressionToPathArray(%q) failed: %v", c.expr, err)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("PathExpressionToPathArray(%q) = %#v, want %#v", c.expr, got, c.want)
+		}
+	}
 }

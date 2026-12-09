@@ -1,0 +1,1 @@
+"eval:array:readfile(\"servers.json\") | map(select(.enabled) | .name)"

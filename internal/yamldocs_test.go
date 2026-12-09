@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"encoding/json"
 	"reflect"
 	"strconv"
 	"strings"
@@ -23,8 +24,17 @@ func summary(docs []yamlDocument) []string {
 	return ret
 }
 
-func stringify(m map[string]any) string {
-	return strings.Join(sortedKeys(m), ",")
+// stringify describes a document's value: the keys of a mapping, or the JSON
+// text of any other value.
+func stringify(v any) string {
+	if m, ok := v.(map[string]any); ok {
+		return strings.Join(sortedKeys(m), ",")
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "unmarshalable"
+	}
+	return string(b)
 }
 
 func TestParseYAMLDocuments(t *testing.T) {
@@ -40,8 +50,9 @@ func TestParseYAMLDocuments(t *testing.T) {
 		{"comment-only document between", "a: 1\n---\n# c\n---\nb: 2\n", []string{"1:a", "2:empty", "3:b"}},
 		{"comment-only input", "# only\n", nil},
 		{"empty input", "", nil},
-		{"sequence root", "a: 1\n---\n- 1\n---\nc: 3\n", []string{"1:a", "2:err"}},
-		{"explicit null is not empty", "a: 1\n---\nnull\n", []string{"1:a", "2:err"}},
+		{"sequence root", "a: 1\n---\n- 1\n---\nc: 3\n", []string{"1:a", "2:[1]", "3:c"}},
+		{"scalar roots", "text\n---\n42\n---\ntrue\n", []string{"1:\"text\"", "2:42", "3:true"}},
+		{"explicit null is not empty", "a: 1\n---\nnull\n---\n~\n", []string{"1:a", "2:null", "3:null"}},
 		{"syntax error", "a: 1\n---\nb: [\n", []string{"1:a", "2:err"}},
 	}
 	for _, c := range cases {
@@ -54,10 +65,11 @@ func TestParseYAMLDocuments(t *testing.T) {
 	}
 }
 
-func TestParseYAMLDocuments_NonMappingMessage(t *testing.T) {
-	docs := parseYAMLDocuments([]byte("a: 1\n---\n- 1\n"))
-	if len(docs) != 2 || docs[1].Err == nil || !strings.Contains(docs[1].Err.Error(), "sequence") {
-		t.Fatalf("expected an error naming a sequence for document 2, got %v", docs)
+func TestParseYAMLDocuments_SequenceOfMappings(t *testing.T) {
+	docs := parseYAMLDocuments([]byte("- name: a\n  n: 1\n"))
+	expected := []any{map[string]any{"name": "a", "n": 1}}
+	if len(docs) != 1 || !reflect.DeepEqual(docs[0].Value, expected) {
+		t.Fatalf("expected %v, got %v", expected, docs)
 	}
 }
 
@@ -77,7 +89,7 @@ func TestParseYAML_PulledInRule(t *testing.T) {
 	cases := []struct {
 		name     string
 		input    string
-		expected map[string]any
+		expected any
 		err      string
 	}{
 		{"one document", "a: 1\n", map[string]any{"a": 1}, ""},
@@ -85,7 +97,8 @@ func TestParseYAML_PulledInRule(t *testing.T) {
 		{"empty document first", "---\n# c\n---\na: 1\n", map[string]any{"a": 1}, ""},
 		{"no document", "# only\n", map[string]any{}, ""},
 		{"two documents", "a: 1\n---\nb: 2\n", nil, "more than one document"},
-		{"non-mapping root", "- 1\n", nil, "sequence"},
+		{"sequence root", "- 1\n", []any{1}, ""},
+		{"explicit null", "~\n", nil, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

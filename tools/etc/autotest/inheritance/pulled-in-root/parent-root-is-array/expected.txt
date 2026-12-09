@@ -1,0 +1,2 @@
+cannot pull in .*arr.json
+its root is an array
