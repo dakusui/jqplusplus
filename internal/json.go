@@ -206,29 +206,24 @@ func parseYAMLDocuments(data []byte) []yamlDocument {
 // mapping: left alone, the decoder gives a mapping with a key that is not a
 // string as a map[any]any, which cannot be written as JSON. A scalar key
 // becomes the string it is written as (1.5 stays "1.5"; a binary key becomes
-// the text it encodes), a key that is null is dropped, and a collection used
-// as a key is an error that names its line. This is how the decoder treats
-// the keys of a mapping decoded into map[string]any. The tree is changed in
-// place, and each node is visited once: aliases are not followed, since the
-// nodes they refer to are in the tree too, so the decoder alone expands them
-// and keeps its checks against cycles and excessive aliasing.
+// the text it encodes), and a key that is null or a collection is an error
+// that names its line; keys that become the same string are left for the
+// decoder to reject. The tree is changed in place, and each node is visited
+// once: aliases are not followed, since the nodes they refer to are in the
+// tree too, so the decoder alone expands them and keeps its checks against
+// cycles and excessive aliasing.
 func stringifyYAMLKeys(node *yaml.Node) error {
 	if node.Kind == yaml.MappingNode {
-		kept := node.Content[:0]
 		for i := 0; i+1 < len(node.Content); i += 2 {
-			k, v := node.Content[i], node.Content[i+1]
-			if err := stringifyYAMLKeys(v); err != nil {
+			if err := stringifyYAMLKeys(node.Content[i+1]); err != nil {
 				return err
 			}
-			key, err := stringYAMLKey(k)
+			key, err := stringYAMLKey(node.Content[i])
 			if err != nil {
 				return err
 			}
-			if key != nil {
-				kept = append(kept, key, v)
-			}
+			node.Content[i] = key
 		}
-		node.Content = kept
 		return nil
 	}
 	for _, c := range node.Content {
@@ -239,8 +234,8 @@ func stringifyYAMLKeys(node *yaml.Node) error {
 	return nil
 }
 
-// stringYAMLKey returns k as a key the decoder reads as a string, or nil for
-// a key that is null. A key that is an alias is replaced by a copy of the
+// stringYAMLKey returns k as a key the decoder reads as a string, or an
+// error naming the line of k when k is null or a collection. A key that is an alias is replaced by a copy of the
 // scalar it refers to, so that the anchored value itself keeps its type.
 func stringYAMLKey(k *yaml.Node) (*yaml.Node, error) {
 	target := k
@@ -253,7 +248,7 @@ func stringYAMLKey(k *yaml.Node) (*yaml.Node, error) {
 	ret := *target
 	switch target.ShortTag() {
 	case "!!null":
-		return nil, nil
+		return nil, fmt.Errorf("yaml: line %d: a null cannot be a mapping key", k.Line)
 	case "!!str", "!!merge":
 		return k, nil
 	case "!!binary":
