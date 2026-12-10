@@ -235,8 +235,9 @@ func stringifyYAMLKeys(node *yaml.Node) error {
 }
 
 // stringYAMLKey returns k as a key the decoder reads as a string, or an
-// error naming the line of k when k is null or a collection. A key that is an alias is replaced by a copy of the
-// scalar it refers to, so that the anchored value itself keeps its type.
+// error naming the line of k when k is null or a collection. A key that is
+// an alias is replaced by a copy of the scalar it refers to, so that the
+// anchored value itself keeps its type.
 func stringYAMLKey(k *yaml.Node) (*yaml.Node, error) {
 	target := k
 	if k.Kind == yaml.AliasNode {
