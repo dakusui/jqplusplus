@@ -12,6 +12,9 @@
 
 ### Compatibility
 
+- **BREAKING** A YAML mapping key that is `null`, written `~`, `null`, or left empty, is an error that names its line; it was dropped together with its value.
+  Quote the key (`"~": a`) to keep it as a string.
+  Every other key that is not a string is read, as before, as the text it is written as: `1.50: a` is `{"1.50": "a"}`, and `yq++` emits it as `'1.50': a`.
 - A file or local node pulled in by `$extends` or `$includes` whose root is not an object is still an error; the message now names it and the kind of its root.
 - **BREAKING** The path of the root position is written `.`: `topathexpr([])` returns `"."` instead of `""`, `topatharray(".")` returns `[]` instead of `null`, and diagnostics name the root as `.` ([#159](https://github.com/dakusui/jqplusplus/issues/159)).
   An expression that builds a path by appending to `topathexpr(parent)` at a top-level key, such as `topathexpr(parent) + ".b"`, now yields `..b`; build the path as an array and convert it once, as in `topathexpr(parent + ["b"])`.

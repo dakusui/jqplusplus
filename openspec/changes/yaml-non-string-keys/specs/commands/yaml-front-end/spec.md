@@ -40,6 +40,6 @@ The system SHALL make `yq++` emit, as YAML, the same values that `jq++` produces
 - **THEN** `jq++` prints the single JSON value `null`, not `{}`
 
 #### Scenario: A key that is not a string in the input is emitted as a quoted string
-- **GIVEN** `n.yaml++` holds `1: a` and `true: b`
+- **GIVEN** `n.yaml++` holds `1: a`, `true: b`, and `1.50: c`
 - **WHEN** `yq++ n.yaml++` runs
-- **THEN** it emits YAML whose value is `{"1": "a", "true": "b"}`, with both keys quoted, such as `'1': a` and `'true': b`
+- **THEN** it emits YAML whose value is `{"1": "a", "true": "b", "1.50": "c"}`, with every key quoted, such as `'1': a`, so that a YAML reader reads `1.50` back as the string `"1.50"`, not the number 1.5
