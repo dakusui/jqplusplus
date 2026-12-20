@@ -41,7 +41,15 @@ partial def keys : Json → List String
   | .obj o => o.fold (init := []) fun acc k v => k :: (keys v ++ acc)
   | _ => []
 
--- The output is restricted to keys in the input universe.
+-- ks is a finite, document-wide universe of candidate object member names,
+-- not the keys of the current object or a list of key paths. evaluate collects
+-- these names from both input documents, across all recursively merged object
+-- levels (arrays are opaque). For example, {"a":{"b":1}} yields ["a","b"].
+-- V.obj stores a lookup function (String → V), which cannot enumerate its keys.
+-- We therefore try the same ks at every object level and omit candidates whose
+-- lookup returns .missing. This is a representation/interface choice, not
+-- a requirement of JSON++ merge semantics. Arbitrary V values may require a
+-- different key universe; names outside ks cannot be serialized.
 partial def toJson (ks : List String) : V → Option Json
   | .missing => none
   | .leaf j => some j
