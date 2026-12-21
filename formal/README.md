@@ -38,8 +38,17 @@ future implementation changes them, and it never edits the checkout.
 `MergeOracle.lean` defines ordinary recursive object merge. Null is distinct
 from a missing key; arrays without composition markers are opaque replacement
 values. The proof of missing-right identity and idempotence uses exactly the
-same merge function as the executable oracle. The JSON conversion helpers,
-finite key reconstruction, and Go comparison have not been formally proven.
+same merge function as the executable oracle, directly on `Lean.Json` and
+`Option Json` (where `none` represents a missing right member). There is no
+separate value model, conversion step or global key universe.
+
+Lean JSON objects use red-black trees; propositional equality includes their
+shape and colors, not just their member values. The merge preserves the right
+tree layout when both layouts and keys match, and otherwise folds right members
+into the left tree. The idempotence proof recursively proves the same-layout
+case, which necessarily applies to identical inputs. The general-case tree
+merge and Go comparison are exercised by tests, not proven equivalent to the
+JSON++ specification. All merge functions have checked termination.
 Random generation is bounded (depth parameter 4, seven key candidates, a
 finite atom sample); the test does not prove equivalence for all inputs.
 
