@@ -1,70 +1,82 @@
 import Lean
 open Lean
 
--- The executable model for ordinary marker-free object merge.
-inductive V where
-  | missing
-  | leaf (j : Json)
-  | obj (fields : String → V)
+-- Lean.Json.obj stores its members in a red-black tree. This is a type alias,
+-- not a separate JSON model.
+abbrev Fields := RBNode String (fun _ => Json)
 
-instance : Inhabited V := ⟨.missing⟩
+-- Ordinary marker-free merge. None means the right member is absent, unlike
+-- some Json.null, which replaces the inherited value with JSON null.
+-- Arrays and scalars are opaque replacement values.
+mutual
+  def merge : Json → Option Json → Json
+    | a, none => a
+    | Json.obj a, some (Json.obj b) =>
+      match mergeAligned a b with
+      | some out => Json.obj out
+      | none => Json.obj (mergeFields a b)
+    | _, some b => b
+  termination_by _ b => sizeOf b
 
-def merge : V → V → V
-  | a, .missing => a
-  | .obj a, .obj b => .obj (fun k => merge (a k) (b k))
-  | _, b => b
+  -- If the object trees have the same key layout, merge the values in place
+  -- in that layout, preserving the right tree's shape and colors. This avoids
+  -- gratuitous tree rebuilding (structural equality includes the tree shape).
+  -- If keys or shapes differ, return none and use mergeFields instead.
+  def mergeAligned : Fields → Fields → Option Fields
+    | RBNode.leaf, RBNode.leaf => some RBNode.leaf
+    | RBNode.node _ al ak av ar, RBNode.node color bl bk bv br =>
+      if ak = bk then do
+        let l ← mergeAligned al bl
+        let r ← mergeAligned ar br
+        pure (RBNode.node color l bk (merge av (some bv)) r)
+      else none
+    | _, _ => none
+  termination_by _ b => sizeOf b + 1
 
--- Sanity proofs on the exact model used by the executable oracle.
-theorem missingRight (a : V) : merge a .missing = a := by
-  cases a <;> rfl
+  -- General case: traverse the right tree and insert each member into the
+  -- left tree, recursively merging collisions. Only local keys are visited.
+  def mergeFields (a : Fields) : Fields → Fields
+    | RBNode.leaf => a
+    | RBNode.node _ l k v r =>
+      let a := mergeFields a l
+      let value := match a.find compare k with
+        | none => v
+        | some old => merge old (some v)
+      mergeFields (a.insert compare k value) r
+  termination_by b => sizeOf b + 1
+end
 
-theorem merge_idempotent (a : V) : merge a a = a := by
-  induction a with
-  | missing => rfl
-  | leaf j => rfl
-  | obj f ih =>
-    simp only [merge]
-    congr
-    funext k
-    exact ih k
+-- Both proofs concern the executable merge, not a separate reference model.
+theorem missingRight (a : Json) : merge a none = a := by
+  cases a <;> rw [merge]
 
--- Only object nodes are traversed. Arrays are opaque replacement values.
-partial def fromJson : Json → V
-  | .obj o => .obj fun k =>
-      match o.find compare k with
-      | some j => fromJson j
-      | none => .missing
-  | j => .leaf j
+mutual
+  theorem merge_idempotent (a : Json) : merge a (some a) = a := by
+    cases a with
+    | obj f => simp [merge, mergeAligned_idempotent f]
+    | null => simp [merge]
+    | bool _ => simp [merge]
+    | num _ => simp [merge]
+    | str _ => simp [merge]
+    | arr _ => simp [merge]
+  termination_by sizeOf a
 
--- Collect a finite key universe from the actual input, independently of Go.
-partial def keys : Json → List String
-  | .obj o => o.fold (init := []) fun acc k v => k :: (keys v ++ acc)
-  | _ => []
-
--- ks is a finite, document-wide universe of candidate object member names,
--- not the keys of the current object or a list of key paths. evaluate collects
--- these names from both input documents, across all recursively merged object
--- levels (arrays are opaque). For example, {"a":{"b":1}} yields ["a","b"].
--- V.obj stores a lookup function (String → V), which cannot enumerate its keys.
--- We therefore try the same ks at every object level and omit candidates whose
--- lookup returns .missing. This is a representation/interface choice, not
--- a requirement of JSON++ merge semantics. Arbitrary V values may require a
--- different key universe; names outside ks cannot be serialized.
-partial def toJson (ks : List String) : V → Option Json
-  | .missing => none
-  | .leaf j => some j
-  | .obj f => some (Json.mkObj (ks.filterMap fun k =>
-      (toJson ks (f k)).map fun j => (k, j)))
+  theorem mergeAligned_idempotent (a : Fields) : mergeAligned a a = some a := by
+    cases a with
+    | leaf => rw [mergeAligned]
+    | node c l k v r =>
+      rw [mergeAligned]
+      simp only [if_pos rfl, mergeAligned_idempotent l, mergeAligned_idempotent r]
+      simp [merge_idempotent v]
+  termination_by sizeOf a
+end
 
 def evaluate (j : Json) : Except String Json := do
   let a ← j.getArrVal? 0
   let b ← j.getArrVal? 1
   let _ ← a.getObj?
   let _ ← b.getObj?
-  let ks := (keys a ++ keys b).eraseDups
-  match toJson ks (merge (fromJson a) (fromJson b)) with
-  | some out => pure out
-  | none => throw "unexpected missing root"
+  pure (merge a (some b))
 
 -- NDJSON: one [parent, child] pair per input line, one result per output line.
 def main : IO Unit := do
@@ -75,5 +87,5 @@ def main : IO Unit := do
     if line.isEmpty then break
     let result := Json.parse line >>= evaluate
     match result with
-    | .ok out => output.putStrLn out.compress
-    | .error msg => throw (IO.userError msg)
+    | Except.ok out => output.putStrLn out.compress
+    | Except.error msg => throw (IO.userError msg)
