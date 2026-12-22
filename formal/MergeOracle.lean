@@ -15,7 +15,7 @@ mutual
       | some out => Json.obj out
       | none => Json.obj (mergeFields a b)
     | _, b => b
-  termination_by _ b => sizeOf b + 1
+  termination_by _ b => sizeOf b
 
   -- If the object trees have the same key layout, merge the values in place
   -- in that layout, preserving the right tree's shape and colors. This avoids
@@ -30,7 +30,7 @@ mutual
         pure (RBNode.node color l bk (merge av bv) r)
       else none
     | _, _ => none
-  termination_by _ b => sizeOf b + 1
+  termination_by _ b => sizeOf b
 
   -- General case: traverse the right tree and insert each member into the
   -- left tree, recursively merging collisions. Only local keys are visited.
@@ -42,7 +42,7 @@ mutual
         | none => v
         | some old => merge old v
       mergeFields (a.insert compare k value) r
-  termination_by b => sizeOf b + 1
+  termination_by b => sizeOf b
 end
 
 -- Both proofs concern the executable merge, not a separate reference model.
