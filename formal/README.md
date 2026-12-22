@@ -37,10 +37,11 @@ future implementation changes them, and it never edits the checkout.
 
 `MergeOracle.lean` defines ordinary recursive object merge. Null is distinct
 from a missing key; arrays without composition markers are opaque replacement
-values. The proof of missing-right identity and idempotence uses exactly the
-same merge function as the executable oracle, directly on `Lean.Json` and
-`Option Json` (where `none` represents a missing right member). There is no
-separate value model, conversion step or global key universe.
+values. The empty-right-object identity and idempotence proofs use exactly the
+same merge function as the executable oracle, directly on two `Lean.Json`
+values. Missing right members are preserved because object traversal visits
+only existing right members; explicit JSON null is a replacement value.
+There is no separate value model, conversion step or global key universe.
 
 Lean JSON objects use red-black trees; propositional equality includes their
 shape and colors, not just their member values. The merge preserves the right

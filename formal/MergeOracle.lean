@@ -5,18 +5,17 @@ open Lean
 -- not a separate JSON model.
 abbrev Fields := RBNode String (fun _ => Json)
 
--- Ordinary marker-free merge. None means the right member is absent, unlike
--- some Json.null, which replaces the inherited value with JSON null.
+-- Ordinary marker-free merge. Missing right members are preserved by
+-- object traversal; an explicit Json.null replaces the inherited value.
 -- Arrays and scalars are opaque replacement values.
 mutual
-  def merge : Json → Option Json → Json
-    | a, none => a
-    | Json.obj a, some (Json.obj b) =>
+  def merge : Json → Json → Json
+    | Json.obj a, Json.obj b =>
       match mergeAligned a b with
       | some out => Json.obj out
       | none => Json.obj (mergeFields a b)
-    | _, some b => b
-  termination_by _ b => sizeOf b
+    | _, b => b
+  termination_by _ b => sizeOf b + 1
 
   -- If the object trees have the same key layout, merge the values in place
   -- in that layout, preserving the right tree's shape and colors. This avoids
@@ -28,7 +27,7 @@ mutual
       if ak = bk then do
         let l ← mergeAligned al bl
         let r ← mergeAligned ar br
-        pure (RBNode.node color l bk (merge av (some bv)) r)
+        pure (RBNode.node color l bk (merge av bv) r)
       else none
     | _, _ => none
   termination_by _ b => sizeOf b + 1
@@ -41,17 +40,18 @@ mutual
       let a := mergeFields a l
       let value := match a.find compare k with
         | none => v
-        | some old => merge old (some v)
+        | some old => merge old v
       mergeFields (a.insert compare k value) r
   termination_by b => sizeOf b + 1
 end
 
 -- Both proofs concern the executable merge, not a separate reference model.
-theorem missingRight (a : Json) : merge a none = a := by
-  cases a <;> rw [merge]
+theorem merge_empty_right (a : Fields) :
+    merge (Json.obj a) (Json.obj RBNode.leaf) = Json.obj a := by
+  cases a <;> simp [merge, mergeAligned, mergeFields]
 
 mutual
-  theorem merge_idempotent (a : Json) : merge a (some a) = a := by
+  theorem merge_idempotent (a : Json) : merge a a = a := by
     cases a with
     | obj f => simp [merge, mergeAligned_idempotent f]
     | null => simp [merge]
@@ -76,7 +76,7 @@ def evaluate (j : Json) : Except String Json := do
   let b ← j.getArrVal? 1
   let _ ← a.getObj?
   let _ ← b.getObj?
-  pure (merge a (some b))
+  pure (merge a b)
 
 -- NDJSON: one [parent, child] pair per input line, one result per output line.
 def main : IO Unit := do
