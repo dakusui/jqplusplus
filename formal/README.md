@@ -44,12 +44,33 @@ only existing right members; explicit JSON null is a replacement value.
 There is no separate value model, conversion step or global key universe.
 
 Lean JSON objects use red-black trees; propositional equality includes their
-shape and colors, not just their member values. The merge preserves the right
-tree layout when both layouts and keys match, and otherwise folds right members
-into the left tree. The idempotence proof recursively proves the same-layout
-case, which necessarily applies to identical inputs. The general-case tree
-merge and Go comparison are exercised by tests, not proven equivalent to the
-JSON++ specification. All merge functions have checked termination.
+shape and colors. The executable merge now uses just one member traversal.
+New keys are inserted with the standard tree insertion; an existing key is
+updated along its search path without changing keys or colors. There is no
+tree-alignment shortcut.
+
+`SemEq` compares observations at every finite JSON path (object key or array
+index). The observations distinguish missing paths, explicit null, atomic
+values (using Lean's stored scalar equality), objects and array lengths.
+Object layout and color are not observable. This is an extensional,
+recursive equality on valid JSON, not equality of the raw tree representation.
+
+`merge_idempotent` proves `SemEq (merge a a) a` under `WellFormedJson a`.
+The stronger `merge_semEq` theorem proves `SemEq (merge a b) b` when
+`SemEq a b` and `WellFormedJson b`, including different tree layouts.
+The well-formedness premise requires every traversed right member to be
+retrievable with the same meaning, recursively for object values. Arrays
+are opaque to merge. It is not a full red-black invariant or JSON validator;
+we have not proven that parsing always establishes this premise.
+
+The proof establishes that replacing a member by a semantically equal
+value preserves every lookup, and that merging a covered subtree preserves
+the accumulator's lookup semantics. Lean checks examples with distinct tree
+layouts and distinguishes absent paths from null and different array lengths.
+The addition of new keys and general-case merge behavior are checked by Go
+conformance tests, not a complete formal specification proof. All merge
+functions have checked termination.
+
 Random generation is bounded (depth parameter 4, seven key candidates, a
 finite atom sample); the test does not prove equivalence for all inputs.
 
