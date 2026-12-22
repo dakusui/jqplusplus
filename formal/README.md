@@ -1,7 +1,8 @@
 # Formal verification
 
 The Lean toolchain is pinned in `formal/lean-toolchain`. The formal-verification
-workflow checks the proof files and runs the property-based conformance test
+workflow compiles `MergeOracle.lean` and checks `MergeProofs.lean` against it,
+then runs the property-based conformance test
 against the actual Go `internal.MergeObjects` function.
 
 ## Reproduce
@@ -9,8 +10,14 @@ against the actual Go `internal.MergeObjects` function.
 With the Go version in `go.mod` and Elan installed, run from the repository root:
 
 ```sh
-(cd formal && lean -DwarningAsError=true OverrideAssociativity.lean &&
-  lean -DwarningAsError=true MergeOracle.lean)
+(
+  cd formal
+  proof_dir="$(mktemp -d)"
+  trap 'rm -rf "$proof_dir"' EXIT
+  lean -DwarningAsError=true OverrideAssociativity.lean &&
+    lean -DwarningAsError=true -o "$proof_dir/MergeOracle.olean" MergeOracle.lean &&
+    LEAN_PATH="$proof_dir" lean -DwarningAsError=true MergeProofs.lean
+)
 export LEAN_BIN="$(cd formal && elan which lean)"
 go test ./internal -run '^TestMergeModelConformance$' -count=1 -v
 ```
@@ -45,9 +52,10 @@ There is no separate value model, conversion step or global key universe.
 
 Lean JSON objects use red-black trees; propositional equality includes their
 shape and colors. The executable merge now uses just one member traversal.
-New keys are inserted with the standard tree insertion; an existing key is
-updated along its search path without changing keys or colors. There is no
-tree-alignment shortcut.
+All keys are inserted or replaced directly by `RBNode.insert`. There is no
+tree-alignment shortcut or custom replacement operation. `MergeProofs.lean`
+imports the executable model and contains all supporting proofs and checked
+examples; running the model does not require loading the proof module.
 
 `SemEq` compares observations at every finite JSON path (object key or array
 index). The observations distinguish missing paths, explicit null, atomic
@@ -57,16 +65,20 @@ recursive equality on valid JSON, not equality of the raw tree representation.
 
 `merge_idempotent` proves `SemEq (merge a a) a` under `WellFormedJson a`.
 The stronger `merge_semEq` theorem proves `SemEq (merge a b) b` when
-`SemEq a b` and `WellFormedJson b`, including different tree layouts.
-The well-formedness premise requires every traversed right member to be
-retrievable with the same meaning, recursively for object values. Arrays
+`SemEq a b` and both `WellFormedJson a` and `WellFormedJson b`, including
+different tree layouts. The well-formedness premise requires strictly
+ordered in-order keys and recursively valid members of object values. Arrays
 are opaque to merge. It is not a full red-black invariant or JSON validator;
 we have not proven that parsing always establishes this premise.
 
-The proof establishes that replacing a member by a semantically equal
-value preserves every lookup, and that merging a covered subtree preserves
-the accumulator's lookup semantics. Lean checks examples with distinct tree
-layouts and distinguishes absent paths from null and different array lengths.
+The proof establishes that `RBNode.insert` at an existing, retrievable key
+preserves any in-order projection whose old and new projected values agree,
+including through balancing rotations. For ordered trees, lookup agrees
+with in-order association-list lookup. Together, these lemmas establish
+semantic lookup preservation, ordering preservation and recursive validity
+for semantically equivalent replacement values. Merging a covered subtree
+therefore preserves the accumulator's lookup semantics and well-formedness.
+Lean checks examples with distinct tree layouts and distinguishes absent paths from null and different array lengths.
 The addition of new keys and general-case merge behavior are checked by Go
 conformance tests, not a complete formal specification proof. All merge
 functions have checked termination.

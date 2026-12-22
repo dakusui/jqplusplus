@@ -37,7 +37,10 @@ jobs:
         run: |
           lean --version
           lean -DwarningAsError=true OverrideAssociativity.lean
-          lean -DwarningAsError=true MergeOracle.lean
+          proof_dir="$(mktemp -d)"
+          trap 'rm -rf "$proof_dir"' EXIT
+          lean -DwarningAsError=true -o "$proof_dir/MergeOracle.olean" MergeOracle.lean
+          LEAN_PATH="$proof_dir" lean -DwarningAsError=true MergeProofs.lean
           echo 'Lean verified override_assoc and the merge model properties successfully.'
       - name: Compare Go merge with Lean model
         working-directory: .
