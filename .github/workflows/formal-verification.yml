@@ -40,6 +40,7 @@ jobs:
           proof_dir="$(mktemp -d)"
           trap 'rm -rf "$proof_dir"' EXIT
           lean -DwarningAsError=true -o "$proof_dir/MergeOracle.olean" MergeOracle.lean
+          LEAN_PATH="$proof_dir" lean -DwarningAsError=true -o "$proof_dir/MergeProofSupport.olean" MergeProofSupport.lean
           LEAN_PATH="$proof_dir" lean -DwarningAsError=true MergeProofs.lean
           echo 'Lean verified override_assoc and the merge model properties successfully.'
       - name: Compare Go merge with Lean model
@@ -48,4 +49,5 @@ jobs:
           LEAN_BIN="$(cd formal && elan which lean)"
           test -x "$LEAN_BIN"
           export LEAN_BIN
-          go test ./internal -run '^TestMergeModelConformance$' -count=1 -v
+          go test ./internal -run '^TestMerge(ModelConformance|TheoremProperties) -count=1 -v
+ -count=1 -v
