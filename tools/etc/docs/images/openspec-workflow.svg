@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 960" width="1340" height="960" role="img" aria-label="OpenSpec workflow: activities and artifacts">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 990" width="1340" height="990" role="img" aria-label="OpenSpec workflow: activities and artifacts">
   <title>OpenSpec workflow — activities and artifacts</title>
   <defs>
     <marker id="j1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -165,24 +165,26 @@
   <text x="1086" y="427" class="cs">label it plan-approved when agreed</text>
   <text x="1086" y="441" class="cs">never merged on its own</text>
 
-  <rect x="1070" y="636" width="252" height="180" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
-  <rect x="1070" y="636" width="4" height="180" fill="var(--text-accent)"/>
+  <rect x="1070" y="636" width="252" height="214" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
+  <rect x="1070" y="636" width="4" height="214" fill="var(--text-accent)"/>
   <text x="1086" y="659" class="ch">implement</text>
   <text x="1086" y="682" class="cm">/jqpp-implement</text>
   <text x="1086" y="700" class="cs">apply: each phase, tick its boxes</text>
   <text x="1086" y="716" class="cb">phase PRs — stacked on the plan</text>
-  <text x="1086" y="730" class="cs">only after plan-approved</text>
-  <text x="1086" y="750" class="cs">archive: after the last phase,</text>
-  <text x="1086" y="764" class="cs">delta merged into openspec/specs/</text>
-  <text x="1086" y="782" class="cb">archive PR — top of the stack</text>
-  <text x="1086" y="798" class="cs">converge, then mark the stack ready</text>
+  <text x="1086" y="730" class="cs">only after plan-approved; no autotest/</text>
+  <text x="1086" y="750" class="cb">autotest PR — the last phase</text>
+  <text x="1086" y="764" class="cs">all autotest changes; declared breaks only</text>
+  <text x="1086" y="784" class="cs">archive: after the last phase,</text>
+  <text x="1086" y="798" class="cs">delta merged into openspec/specs/</text>
+  <text x="1086" y="816" class="cb">archive PR — top of the stack</text>
+  <text x="1086" y="832" class="cs">converge, then mark the stack ready</text>
 
-  <rect x="1070" y="832" width="252" height="92" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
-  <rect x="1070" y="832" width="4" height="92" fill="var(--text-accent)"/>
-  <text x="1086" y="855" class="ch">land</text>
-  <text x="1086" y="878" class="cm">/jqpp-land</text>
-  <text x="1086" y="892" class="cs">merge the ready stack into main at once</text>
-  <text x="1086" y="910" class="cs">close the issue with a pointer</text>
+  <rect x="1070" y="866" width="252" height="92" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
+  <rect x="1070" y="866" width="4" height="92" fill="var(--text-accent)"/>
+  <text x="1086" y="889" class="ch">land</text>
+  <text x="1086" y="912" class="cm">/jqpp-land</text>
+  <text x="1086" y="926" class="cs">merge the ready stack into main at once</text>
+  <text x="1086" y="944" class="cs">close the issue with a pointer</text>
 
   <ellipse cx="62" cy="930" rx="32" ry="13" class="act"/>
   <text x="62" y="934" class="lgc">activity</text>
