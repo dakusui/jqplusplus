@@ -38,20 +38,20 @@ def SemEq (a b : Json) : Prop := OptSemEq (some a) (some b)
 def FieldsSemEq (a b : Fields) : Prop :=
   ∀ k, OptSemEq (a.find compare k) (b.find compare k)
 
-theorem OptSemEq.refl (a : Option Json) : OptSemEq a a := fun _ => rfl
-theorem OptSemEq.symm {a b : Option Json} (h : OptSemEq a b) : OptSemEq b a :=
+private theorem OptSemEq.refl (a : Option Json) : OptSemEq a a := fun _ => rfl
+private theorem OptSemEq.symm {a b : Option Json} (h : OptSemEq a b) : OptSemEq b a :=
   fun p => (h p).symm
-theorem OptSemEq.trans {a b c : Option Json} (h : OptSemEq a b) (g : OptSemEq b c) :
+private theorem OptSemEq.trans {a b c : Option Json} (h : OptSemEq a b) (g : OptSemEq b c) :
     OptSemEq a c := fun p => (h p).trans (g p)
 
-theorem SemEq.refl (a : Json) : SemEq a a := OptSemEq.refl _
-theorem FieldsSemEq.refl (a : Fields) : FieldsSemEq a a := fun _ => OptSemEq.refl _
-theorem FieldsSemEq.symm {a b : Fields} (h : FieldsSemEq a b) : FieldsSemEq b a :=
+private theorem SemEq.refl (a : Json) : SemEq a a := OptSemEq.refl _
+private theorem FieldsSemEq.refl (a : Fields) : FieldsSemEq a a := fun _ => OptSemEq.refl _
+private theorem FieldsSemEq.symm {a b : Fields} (h : FieldsSemEq a b) : FieldsSemEq b a :=
   fun k => (h k).symm
-theorem FieldsSemEq.trans {a b c : Fields} (h : FieldsSemEq a b) (g : FieldsSemEq b c) :
+private theorem FieldsSemEq.trans {a b c : Fields} (h : FieldsSemEq a b) (g : FieldsSemEq b c) :
     FieldsSemEq a c := fun k => (h k).trans (g k)
 
-theorem objects_semEq {a b : Fields} : SemEq (.obj a) (.obj b) ↔ FieldsSemEq a b := by
+private theorem objects_semEq {a b : Fields} : SemEq (.obj a) (.obj b) ↔ FieldsSemEq a b := by
   constructor
   · intro h k p
     exact h (.key k :: p)
@@ -63,7 +63,7 @@ theorem objects_semEq {a b : Fields} : SemEq (.obj a) (.obj b) ↔ FieldsSemEq a
       | key k => exact h k p
       | index i => rfl
 
-theorem optSemEq_some {a : Option Json} {v : Json} (h : OptSemEq a (some v)) :
+private theorem optSemEq_some {a : Option Json} {v : Json} (h : OptSemEq a (some v)) :
     ∃ old, a = some old ∧ SemEq old v := by
   cases a with
   | none => have e := h []; simp [observe] at e
@@ -74,25 +74,25 @@ def entries (project : Json → α) : Fields → List (String × α)
   | .leaf => []
   | .node _ l k v r => entries project l ++ (k, project v) :: entries project r
 
-theorem entries_balance1 (project : Json → α) (l r : Fields) (k : String) (v : Json) :
+private theorem entries_balance1 (project : Json → α) (l r : Fields) (k : String) (v : Json) :
     entries project (RBNode.balance1 l k v r) =
       entries project l ++ (k, project v) :: entries project r := by
   unfold RBNode.balance1
   split <;> simp [entries, List.append_assoc]
 
-theorem entries_balance2 (project : Json → α) (l r : Fields) (k : String) (v : Json) :
+private theorem entries_balance2 (project : Json → α) (l r : Fields) (k : String) (v : Json) :
     entries project (RBNode.balance2 l k v r) =
       entries project l ++ (k, project v) :: entries project r := by
   unfold RBNode.balance2
   split <;> simp [entries, List.append_assoc]
 
-theorem entries_setBlack (project : Json → α) (a : Fields) :
+private theorem entries_setBlack (project : Json → α) (a : Fields) :
     entries project a.setBlack = entries project a := by
   cases a <;> rfl
 
 -- Updating a found key with the same projection preserves the entire
 -- in-order projection, including when library insertion rebalances.
-theorem entries_ins_preserves (project : Json → α) (a : Fields)
+private theorem entries_ins_preserves (project : Json → α) (a : Fields)
     (k : String) (old v : Json)
     (h : a.find compare k = some old) (eq : project v = project old) :
     entries project (a.ins compare k v) = entries project a := by
@@ -113,7 +113,7 @@ theorem entries_ins_preserves (project : Json → α) (a : Fields)
       rw [hc] at h
       cases c <;> simp [RBNode.ins, hc, entries_balance2, entries, ihr h]
 
-theorem entries_insert_preserves (project : Json → α) (a : Fields)
+private theorem entries_insert_preserves (project : Json → α) (a : Fields)
     (k : String) (old v : Json)
     (h : a.find compare k = some old) (eq : project v = project old) :
     entries project (a.insert compare k v) = entries project a := by
@@ -124,7 +124,7 @@ def keys : Fields → List String
   | .leaf => []
   | .node _ l k _ r => keys l ++ k :: keys r
 
-theorem entries_keys (project : Json → α) (a : Fields) :
+private theorem entries_keys (project : Json → α) (a : Fields) :
     (entries project a).map Prod.fst = keys a := by
   induction a with
   | leaf => rfl
@@ -133,7 +133,7 @@ theorem entries_keys (project : Json → α) (a : Fields) :
 def Ordered (a : Fields) : Prop :=
   (keys a).Pairwise (fun k k' => compare k k' = .lt)
 
-theorem ordered_insert_preserves (a : Fields) (k : String) (old v : Json)
+private theorem ordered_insert_preserves (a : Fields) (k : String) (old v : Json)
     (h : a.find compare k = some old) (ord : Ordered a) :
     Ordered (a.insert compare k v) := by
   have e := entries_insert_preserves (fun _ => ()) a k old v h rfl
@@ -143,19 +143,23 @@ theorem ordered_insert_preserves (a : Fields) (k : String) (old v : Json)
   rw [ke]
   exact ord
 
-theorem entries_lookup_absent (project : Json → α) (a : Fields) (k : String)
+private theorem entries_lookup_absent (project : Json → α) (a : Fields) (k : String)
     (h : k ∉ keys a) : (entries project a).lookup k = none := by
-  induction a with
-  | leaf => rfl
-  | node c l key v r ihl ihr =>
-    simp [keys] at h
-    rw [entries, List.lookup_append, ihl h.1, List.lookup_cons]
-    have ne : (k == key) = false := by simpa using h.2.1
-    simp [ne, ihr h.2.2]
+  apply List.lookup_eq_none_iff.mpr
+  intro p hp
+  have hp' : p.1 ∈ keys a := by
+    rw [← entries_keys project a]
+    exact List.mem_map_of_mem hp
+  have ne : k ≠ p.1 := by
+    intro eq
+    apply h
+    rw [eq]
+    exact hp'
+  simpa using ne
 
 -- On ordered trees, the library lookup is exactly the lookup on the
 -- in-order association list. The order invariant excludes unreachable keys.
-theorem find_entries (project : Json → α) (a : Fields) (k : String)
+private theorem find_entries (project : Json → α) (a : Fields) (k : String)
     (ord : Ordered a) :
     (a.find compare k).map project = (entries project a).lookup k := by
   induction a with
@@ -187,7 +191,7 @@ theorem find_entries (project : Json → α) (a : Fields) (k : String)
       have neB : (k == key) = false := by simpa using ne
       simp [neB, ihr (show Ordered r from or)]
 
-theorem insert_semEq_preserves (a : Fields) (k : String) (old v : Json)
+private theorem insert_semEq_preserves (a : Fields) (k : String) (old v : Json)
     (h : a.find compare k = some old) (eq : SemEq v old) (ord : Ordered a) :
     FieldsSemEq (a.insert compare k v) a := by
   let project := fun j : Json => observe (some j)
@@ -206,7 +210,7 @@ theorem insert_semEq_preserves (a : Fields) (k : String) (old v : Json)
   · exact congrFun (Option.some.inj qe) path
 
 -- Every actual member of an ordered tree is reachable by its key.
-theorem lookup_member (a : Fields) (k : String) (value : Json)
+private theorem lookup_member (a : Fields) (k : String) (value : Json)
     (h : (k, value) ∈ entries id a) (ord : Ordered a) :
     a.find compare k = some value := by
   induction a with
@@ -218,14 +222,14 @@ theorem lookup_member (a : Fields) (k : String) (value : Json)
     rcases h with hL | hRoot | hR
     · have km : k ∈ keys l := by
         rw [← entries_keys id l]
-        exact List.mem_map.mpr ⟨(k, value), hL, rfl⟩
+        exact List.mem_map_of_mem hL
       have hc := hl k km key (List.mem_cons_self ..)
       simp [RBNode.find, hc, ihl hL (show Ordered l from ol)]
     · cases hRoot
       simp [RBNode.find, Std.compare_self]
     · have km : k ∈ keys r := by
         rw [← entries_keys id r]
-        exact List.mem_map.mpr ⟨(k, value), hR, rfl⟩
+        exact List.mem_map_of_mem hR
       have hc := Std.OrientedCmp.gt_of_lt (hr k km)
       simp [RBNode.find, hc, ihr hR (show Ordered r from or)]
 
@@ -242,7 +246,7 @@ mutual
   termination_by a => sizeOf a
 end
 
-theorem valid_entries (a : Fields) :
+private theorem valid_entries (a : Fields) :
     ValidFields a ↔ ∀ p ∈ entries WellFormedJson a, p.2 := by
   induction a with
   | leaf => simp [ValidFields, entries]
@@ -257,7 +261,7 @@ theorem valid_entries (a : Fields) :
       exact ⟨fun p hp => h p (Or.inl hp), h _ (Or.inr (Or.inl rfl)),
         fun p hp => h p (Or.inr (Or.inr hp))⟩
 
-theorem valid_lookup (a : Fields) (k : String) (v : Json)
+private theorem valid_lookup (a : Fields) (k : String) (v : Json)
     (h : a.find compare k = some v) (valid : ValidFields a) : WellFormedJson v := by
   induction a with
   | leaf => simp [RBNode.find] at h
@@ -271,7 +275,7 @@ theorem valid_lookup (a : Fields) (k : String) (v : Json)
       simpa [e] using valid.2.1
     | gt => exact ihr (by simpa [hc] using h) valid.2.2
 
-theorem valid_insert_preserves (a : Fields) (k : String) (old v : Json)
+private theorem valid_insert_preserves (a : Fields) (k : String) (old v : Json)
     (h : a.find compare k = some old) (valid : ValidFields a) (vv : WellFormedJson v) :
     ValidFields (a.insert compare k v) := by
   have vo := valid_lookup a k old h valid
@@ -287,7 +291,7 @@ def Covered (a : Fields) : Fields → Prop
   | .node _ l k v r =>
     OptSemEq (a.find compare k) (some v) ∧ WellFormedJson v ∧ Covered a l ∧ Covered a r
 
-theorem covered_of_members (a b : Fields)
+private theorem covered_of_members (a b : Fields)
     (h : ∀ k v, (k, v) ∈ entries id b → a.find compare k = some v)
     (valid : ValidFields b) : Covered a b := by
   induction b with
@@ -300,10 +304,10 @@ theorem covered_of_members (a b : Fields)
       ihl (fun key val hp => h key val (by simp [entries, hp])) valid.1,
       ihr (fun key val hp => h key val (by simp [entries, hp])) valid.2.2⟩
 
-theorem covered_self (a : Fields) (ord : Ordered a) (valid : ValidFields a) :
+private theorem covered_self (a : Fields) (ord : Ordered a) (valid : ValidFields a) :
     Covered a a := covered_of_members a a (fun k v h => lookup_member a k v h ord) valid
 
-theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Covered a b) :
+private theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Covered a b) :
     Covered a' b := by
   induction b with
   | leaf => simp [Covered]
@@ -318,7 +322,7 @@ theorem merge_empty_right (a : Fields) :
 mutual
   -- Stronger than idempotence: merge semantically equal objects, even
   -- with different layouts, and retain the needed ordering invariant.
-  theorem merge_semEq_valid (a b : Json) (h : SemEq a b)
+  private theorem merge_semEq_valid (a b : Json) (h : SemEq a b)
       (va : WellFormedJson a) (vb : WellFormedJson b) :
       SemEq (merge a b) b ∧ WellFormedJson (merge a b) := by
     cases a <;> cases b <;> try (simp [merge]; exact ⟨SemEq.refl _, vb⟩)
@@ -331,7 +335,7 @@ mutual
       exact ⟨objects_semEq.mpr (p.trans hfields), by simp [WellFormedJson, ord, valid]⟩
   termination_by sizeOf b
 
-  theorem mergeFields_preserves (a b : Fields) (h : Covered a b)
+  private theorem mergeFields_preserves (a b : Fields) (h : Covered a b)
       (ord : Ordered a) (valid : ValidFields a) :
       FieldsSemEq (mergeFields a b) a ∧ Ordered (mergeFields a b) ∧ ValidFields (mergeFields a b) := by
     cases b with
