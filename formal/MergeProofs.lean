@@ -38,20 +38,26 @@ def SemEq (a b : Json) : Prop := OptSemEq (some a) (some b)
 def FieldsSemEq (a b : Fields) : Prop :=
   ∀ k, OptSemEq (a.find compare k) (b.find compare k)
 
-private theorem OptSemEq.refl (a : Option Json) : OptSemEq a a := fun _ => rfl
-private theorem OptSemEq.symm {a b : Option Json} (h : OptSemEq a b) : OptSemEq b a :=
+-- Public semantic laws: equality is an equivalence relation at each level.
+theorem OptSemEq.refl (a : Option Json) : OptSemEq a a := fun _ => rfl
+theorem OptSemEq.symm {a b : Option Json} (h : OptSemEq a b) : OptSemEq b a :=
   fun p => (h p).symm
-private theorem OptSemEq.trans {a b c : Option Json} (h : OptSemEq a b) (g : OptSemEq b c) :
+theorem OptSemEq.trans {a b c : Option Json} (h : OptSemEq a b) (g : OptSemEq b c) :
     OptSemEq a c := fun p => (h p).trans (g p)
 
-private theorem SemEq.refl (a : Json) : SemEq a a := OptSemEq.refl _
-private theorem FieldsSemEq.refl (a : Fields) : FieldsSemEq a a := fun _ => OptSemEq.refl _
-private theorem FieldsSemEq.symm {a b : Fields} (h : FieldsSemEq a b) : FieldsSemEq b a :=
+theorem SemEq.refl (a : Json) : SemEq a a := OptSemEq.refl _
+theorem SemEq.symm {a b : Json} (h : SemEq a b) : SemEq b a :=
+  OptSemEq.symm (a := some a) (b := some b) h
+theorem SemEq.trans {a b c : Json} (h : SemEq a b) (g : SemEq b c) :
+    SemEq a c := OptSemEq.trans (a := some a) (b := some b) (c := some c) h g
+theorem FieldsSemEq.refl (a : Fields) : FieldsSemEq a a := fun _ => OptSemEq.refl _
+theorem FieldsSemEq.symm {a b : Fields} (h : FieldsSemEq a b) : FieldsSemEq b a :=
   fun k => (h k).symm
-private theorem FieldsSemEq.trans {a b c : Fields} (h : FieldsSemEq a b) (g : FieldsSemEq b c) :
+theorem FieldsSemEq.trans {a b c : Fields} (h : FieldsSemEq a b) (g : FieldsSemEq b c) :
     FieldsSemEq a c := fun k => (h k).trans (g k)
 
-private theorem objects_semEq {a b : Fields} : SemEq (.obj a) (.obj b) ↔ FieldsSemEq a b := by
+-- Object equality is precisely semantic equality of their member mappings.
+theorem objects_semEq {a b : Fields} : SemEq (.obj a) (.obj b) ↔ FieldsSemEq a b := by
   constructor
   · intro h k p
     exact h (.key k :: p)
@@ -63,13 +69,14 @@ private theorem objects_semEq {a b : Fields} : SemEq (.obj a) (.obj b) ↔ Field
       | key k => exact h k p
       | index i => rfl
 
-private theorem optSemEq_some {a : Option Json} {v : Json} (h : OptSemEq a (some v)) :
+-- Semantic equality with a present value implies presence.
+theorem optSemEq_some {a : Option Json} {v : Json} (h : OptSemEq a (some v)) :
     ∃ old, a = some old ∧ SemEq old v := by
   cases a with
   | none => have e := h []; simp [observe] at e
   | some old => exact ⟨old, rfl, h⟩
 
--- An in-order projection is independent of rotations and colors.
+-- Internal proof machinery: an in-order projection is independent of rotations and colors.
 def entries (project : Json → α) : Fields → List (String × α)
   | .leaf => []
   | .node _ l k v r => entries project l ++ (k, project v) :: entries project r
@@ -133,7 +140,8 @@ private theorem entries_keys (project : Json → α) (a : Fields) :
 def Ordered (a : Fields) : Prop :=
   (keys a).Pairwise (fun k k' => compare k k' = .lt)
 
-private theorem ordered_insert_preserves (a : Fields) (k : String) (old v : Json)
+-- Public invariant: replacing an existing member preserves key ordering.
+theorem ordered_insert_preserves (a : Fields) (k : String) (old v : Json)
     (h : a.find compare k = some old) (ord : Ordered a) :
     Ordered (a.insert compare k v) := by
   have e := entries_insert_preserves (fun _ => ()) a k old v h rfl
@@ -191,7 +199,9 @@ private theorem find_entries (project : Json → α) (a : Fields) (k : String)
       have neB : (k == key) = false := by simpa using ne
       simp [neB, ihr (show Ordered r from or)]
 
-private theorem insert_semEq_preserves (a : Fields) (k : String) (old v : Json)
+-- Public semantic invariant: replacing an existing member with an equivalent
+-- value preserves the meaning of the entire object mapping.
+theorem insert_semEq_preserves (a : Fields) (k : String) (old v : Json)
     (h : a.find compare k = some old) (eq : SemEq v old) (ord : Ordered a) :
     FieldsSemEq (a.insert compare k v) a := by
   let project := fun j : Json => observe (some j)
@@ -261,7 +271,8 @@ private theorem valid_entries (a : Fields) :
       exact ⟨fun p hp => h p (Or.inl hp), h _ (Or.inr (Or.inl rfl)),
         fun p hp => h p (Or.inr (Or.inr hp))⟩
 
-private theorem valid_lookup (a : Fields) (k : String) (v : Json)
+-- Public validity invariant: retrieving a member of a valid tree yields a valid value.
+theorem valid_lookup (a : Fields) (k : String) (v : Json)
     (h : a.find compare k = some v) (valid : ValidFields a) : WellFormedJson v := by
   induction a with
   | leaf => simp [RBNode.find] at h
@@ -275,7 +286,8 @@ private theorem valid_lookup (a : Fields) (k : String) (v : Json)
       simpa [e] using valid.2.1
     | gt => exact ihr (by simpa [hc] using h) valid.2.2
 
-private theorem valid_insert_preserves (a : Fields) (k : String) (old v : Json)
+-- Public validity invariant: replacing a found member with a valid value preserves validity.
+theorem valid_insert_preserves (a : Fields) (k : String) (old v : Json)
     (h : a.find compare k = some old) (valid : ValidFields a) (vv : WellFormedJson v) :
     ValidFields (a.insert compare k v) := by
   have vo := valid_lookup a k old h valid
@@ -322,7 +334,7 @@ theorem merge_empty_right (a : Fields) :
 mutual
   -- Stronger than idempotence: merge semantically equal objects, even
   -- with different layouts, and retain the needed ordering invariant.
-  private theorem merge_semEq_valid (a b : Json) (h : SemEq a b)
+  private theorem merge_semEq_valid_aux (a b : Json) (h : SemEq a b)
       (va : WellFormedJson a) (vb : WellFormedJson b) :
       SemEq (merge a b) b ∧ WellFormedJson (merge a b) := by
     cases a <;> cases b <;> try (simp [merge]; exact ⟨SemEq.refl _, vb⟩)
@@ -347,7 +359,7 @@ mutual
       obtain ⟨pl, ol, vl⟩ := mergeFields_preserves a l hl ord valid
       obtain ⟨old, hf, he⟩ := optSemEq_some ((pl k).trans hk)
       have vo := valid_lookup a' k old hf vl
-      obtain ⟨pm, vm⟩ := merge_semEq_valid old v he vo hv
+      obtain ⟨pm, vm⟩ := merge_semEq_valid_aux old v he vo hv
       have pm' : SemEq (merge old v) old := OptSemEq.trans pm (OptSemEq.symm he)
       let a'' := a'.insert compare k (merge old v)
       have pu : FieldsSemEq a'' a' := insert_semEq_preserves a' k old _ hf pm' ol
@@ -361,6 +373,12 @@ mutual
       exact ⟨pR.trans pr, oR, vR⟩
   termination_by sizeOf b
 end
+
+-- Public merge laws: semantic equivalence and validity of the result.
+theorem merge_semEq_valid (a b : Json) (h : SemEq a b)
+    (va : WellFormedJson a) (vb : WellFormedJson b) :
+    SemEq (merge a b) b ∧ WellFormedJson (merge a b) :=
+  merge_semEq_valid_aux a b h va vb
 
 theorem merge_semEq (a b : Json) (h : SemEq a b)
     (va : WellFormedJson a) (vb : WellFormedJson b) :
