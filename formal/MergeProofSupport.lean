@@ -372,7 +372,10 @@ end
 
 -- Bridge to the public theorem declarations; the mutually recursive
 -- proof and its coverage invariant remain private in this module.
-theorem MergeProofSupport.merge_semEq_valid := @merge_semEq_valid_aux
+theorem MergeProofSupport.merge_semEq_valid (a b : Json) (h : SemEq a b)
+    (va : WellFormedJson a) (vb : WellFormedJson b) :
+    SemEq (merge a b) b ∧ WellFormedJson (merge a b) :=
+  merge_semEq_valid_aux a b h va vb
 
 -- Proof regressions: absence is not null; differently laid-out trees
 -- can represent the same object and can be merged semantically idempotently.
