@@ -51,5 +51,7 @@ private def exportProperty (name : Name) : MetaM Json := do
 
 run_cmd do
   let properties ← liftTermElabM do
-    goPropertyTheorems.toArray.mapM exportProperty
+    goPropertyTheorems.toArray.mapM fun name => do
+      let property ← exportProperty name
+      pure property
   liftIO (IO.println (Json.arr properties).compress)
