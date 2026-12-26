@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand"
 	"os"
 	"os/exec"
@@ -17,9 +18,17 @@ import (
 )
 
 type mergeModelCase struct {
-	seed  int64
-	index int
+	name  string // identifies the case in failure messages
 	input []byte
+}
+
+func newMergeModelCase(t *testing.T, name string, parent, child map[string]any) mergeModelCase {
+	t.Helper()
+	raw, err := json.Marshal([2]map[string]any{parent, child})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mergeModelCase{name, raw}
 }
 
 var modelKeys = []string{"a", "b", "c", "x", "", "a.b", "日本語"}
@@ -89,9 +98,67 @@ func modelCoverage(a, b map[string]any, cov map[string]int) {
 	}
 }
 
-// The Go test invokes the actual Lean evaluator once with all the generated
-// inputs, then compares each result to jq++'s real MergeObjects.
+// smallObjects returns every object whose keys are drawn from keys, each key
+// either absent or bound to one of values.
+func smallObjects(keys []string, values []any) []map[string]any {
+	objects := []map[string]any{{}}
+	for _, k := range keys {
+		extended := objects
+		for _, o := range objects {
+			for _, v := range values {
+				m := maps.Clone(o)
+				m[k] = v
+				extended = append(extended, m)
+			}
+		}
+		objects = extended
+	}
+	return objects
+}
+
+// Randomly sampled inputs: unusual keys, strings, numbers and deeper nesting.
 func TestMergeModelConformance(t *testing.T) {
+	const n = 1000
+	var cases []mergeModelCase
+	for _, seed := range []int64{42, 20261220, 987654321} {
+		r := rand.New(rand.NewSource(seed))
+		for i := 0; i < n; i++ {
+			name := fmt.Sprintf("seed=%d case=%d", seed, i)
+			cases = append(cases, newMergeModelCase(t, name, modelObject(r, 4), modelObject(r, 4)))
+		}
+	}
+	assertModelConformance(t, cases)
+}
+
+// Every pair of small objects: two keys, three non-object values, two levels of
+// objects. Unlike random sampling, this is certain to include every combination
+// of left-only, right-only, recursive and overriding members at both levels,
+// as well as every (a, a) and (a, {}) pair in that space.
+func TestMergeModelConformanceExhaustive(t *testing.T) {
+	keys := []string{"a", "b"}
+	leaves := []any{nil, 1, []any{1}}
+	values := append([]any{}, leaves...)
+	for _, o := range smallObjects(keys, leaves) {
+		values = append(values, o)
+	}
+	objects := smallObjects(keys, values)
+	var cases []mergeModelCase
+	for i, parent := range objects {
+		for j, child := range objects {
+			name := fmt.Sprintf("parent=%d child=%d", i, j)
+			cases = append(cases, newMergeModelCase(t, name, parent, child))
+		}
+	}
+	if len(cases) != 160000 {
+		t.Fatalf("enumeration produced %d cases, want 160000", len(cases))
+	}
+	assertModelConformance(t, cases)
+}
+
+// assertModelConformance invokes the actual Lean evaluator once with all the
+// inputs, then compares each result to jq++'s real MergeObjects.
+func assertModelConformance(t *testing.T, cases []mergeModelCase) {
+	t.Helper()
 	lean := os.Getenv("LEAN_BIN")
 	if lean == "" {
 		t.Skip("set LEAN_BIN to the Lean executable")
@@ -100,22 +167,10 @@ func TestMergeModelConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	const n = 1000
-	var cases []mergeModelCase
 	var input bytes.Buffer
-	for _, seed := range []int64{42, 20261220, 987654321} {
-		r := rand.New(rand.NewSource(seed))
-		for i := 0; i < n; i++ {
-			pair := [2]map[string]any{modelObject(r, 4), modelObject(r, 4)}
-			raw, err := json.Marshal(pair)
-			if err != nil {
-				t.Fatal(err)
-			}
-			cases = append(cases, mergeModelCase{seed, i, raw})
-			input.Write(raw)
-			input.WriteByte('\n')
-		}
+	for _, c := range cases {
+		input.Write(c.input)
+		input.WriteByte('\n')
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -136,7 +191,7 @@ func TestMergeModelConformance(t *testing.T) {
 	smallest := ""
 	for _, c := range cases {
 		if !sc.Scan() {
-			t.Fatalf("missing oracle response at seed=%d case=%d", c.seed, c.index)
+			t.Fatalf("missing oracle response at %s", c.name)
 		}
 		var want any
 		if err := json.Unmarshal(sc.Bytes(), &want); err != nil {
@@ -150,7 +205,7 @@ func TestMergeModelConformance(t *testing.T) {
 		modelCoverage(pair[0], pair[1], cov)
 		got, err := MergeObjects(pair[0], pair[1], MergePolicyDefault)
 		if err != nil {
-			t.Fatalf("unexpected Go error at seed=%d case=%d: %v; input=%s", c.seed, c.index, err, c.input)
+			t.Fatalf("unexpected Go error at %s: %v; input=%s", c.name, err, c.input)
 		}
 		if !reflect.DeepEqual(want, got) {
 			mismatches++
@@ -158,8 +213,8 @@ func TestMergeModelConformance(t *testing.T) {
 				smallestLen = len(c.input)
 				wantJSON, _ := json.Marshal(want)
 				gotJSON, _ := json.Marshal(got)
-				smallest = fmt.Sprintf("seed=%d case=%d\ninput=%s\nLean=%s\nGo=%s",
-					c.seed, c.index, c.input, wantJSON, gotJSON)
+				smallest = fmt.Sprintf("%s\ninput=%s\nLean=%s\nGo=%s",
+					c.name, c.input, wantJSON, gotJSON)
 			}
 		}
 	}

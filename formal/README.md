@@ -2,7 +2,7 @@
 
 The Lean toolchain is pinned in `formal/lean-toolchain`. The formal-verification
 workflow compiles `MergeOracle.lean` and `MergeProofSupport.lean`, checks
-`MergeProofs.lean`, then runs a conformance test against the actual Go
+`MergeProofs.lean`, then runs conformance tests against the actual Go
 `internal.MergeObjects` function.
 
 ## Reproduce
@@ -20,15 +20,21 @@ With the Go version in `go.mod` and Elan installed, run from the repository root
     LEAN_PATH="$proof_dir" lean -DwarningAsError=true MergeProofs.lean
 )
 export LEAN_BIN="$(cd formal && elan which lean)"
-go test ./internal -run '^TestMergeModelConformance$' -count=1 -v
+go test ./internal -run '^TestMergeModelConformance(Exhaustive)?$' -count=1 -v
 ```
 
-The test is opt-in for ordinary Go test runs; the formal-verification workflow
+The tests are opt-in for ordinary Go test runs; the formal-verification workflow
 sets and validates LEAN_BIN explicitly. Go generates 3,000 input pairs from
 three fixed seeds, sends them to the Lean model in one process using
 newline-delimited JSON, and compares the decoded results independently with Go.
 Failure reports the smallest counterexample in the generated sample (no
-shrinking), with seed, case index and expected/actual values.
+shrinking), with the case identifier and expected/actual values.
+
+A second test enumerates, rather than samples, every pair of small objects
+(160,000 pairs): keys `a` and `b`, the values `null`, `1` and `[1]`, and two
+levels of objects. It covers every combination of left-only, right-only,
+recursive and overriding members at both levels, including every `(a, a)` and
+`(a, {})` pair in that space. It is not a proof for larger or other inputs.
 
 The following optional experiment repeats the test with three independent
 mutations of the Go implementation (left precedence, shallow merge,

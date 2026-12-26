@@ -49,4 +49,4 @@ jobs:
           LEAN_BIN="$(cd formal && elan which lean)"
           test -x "$LEAN_BIN"
           export LEAN_BIN
-          go test ./internal -run '^TestMergeModelConformance$' -count=1 -v
+          go test ./internal -run '^TestMergeModelConformance(Exhaustive)?$' -count=1 -v

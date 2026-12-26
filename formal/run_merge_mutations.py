@@ -15,7 +15,7 @@ lean = shutil.which(lean) or str(pathlib.Path(lean).resolve())
 go = os.environ.get("GO_BIN", "go")
 go = shutil.which(go) or str(pathlib.Path(go).resolve())
 env = dict(os.environ, LEAN_BIN=lean)
-cmd = [go, "test", "./internal", "-run", "^TestMergeModelConformance$", "-count=1", "-v"]
+cmd = [go, "test", "./internal", "-run", "^TestMergeModelConformance(Exhaustive)?$", "-count=1", "-v"]
 
 mutants = [
     ("left-wins",
@@ -43,9 +43,11 @@ with tempfile.TemporaryDirectory(prefix="jqpp-mutation-") as d:
                            stderr=subprocess.STDOUT, text=True)
         print(r.stdout, flush=True)
         if expect_failure:
-            if r.returncode == 0 or "smallest generated counterexample" not in r.stdout:
+            # Both the random and the exhaustive test must catch the mutant.
+            if r.returncode == 0 or r.stdout.count("smallest generated counterexample") != 2:
                 raise RuntimeError("Expected semantic mismatch, not a build failure.")
-        elif r.returncode != 0 or "matches=3000 mismatches=0" not in r.stdout:
+        elif (r.returncode != 0 or "matches=3000 mismatches=0" not in r.stdout
+              or "matches=160000 mismatches=0" not in r.stdout):
             raise RuntimeError("Baseline did not pass.")
 
     run("baseline")
