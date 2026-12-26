@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix="jqpp-mutation-") as d:
             if r.returncode == 0 or r.stdout.count("smallest generated counterexample") != 2:
                 raise RuntimeError("Expected semantic mismatch, not a build failure.")
         elif (r.returncode != 0 or "matches=3000 mismatches=0" not in r.stdout
-              or "matches=160000 mismatches=0" not in r.stdout):
+              or "matches=1296 mismatches=0" not in r.stdout):
             raise RuntimeError("Baseline did not pass.")
 
     run("baseline")

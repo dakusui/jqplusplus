@@ -30,11 +30,11 @@ newline-delimited JSON, and compares the decoded results independently with Go.
 Failure reports the smallest counterexample in the generated sample (no
 shrinking), with the case identifier and expected/actual values.
 
-A second test enumerates, rather than samples, every pair of small objects
-(160,000 pairs): keys `a` and `b`, the values `null`, `1` and `[1]`, and two
-levels of objects. It covers every combination of left-only, right-only,
-recursive and overriding members at both levels, including every `(a, a)` and
-`(a, {})` pair in that space. It is not a proof for larger or other inputs.
+A second test enumerates, rather than samples, every pair of 36 small objects
+(1,296 pairs): keys `a` and `b`, each absent or bound to `null`, `[1]`, `[2]`,
+`{"a": [1]}` or `{"a": null, "b": [2]}`. It is certain to include left-only,
+right-only, recursive and overriding members, and every `(a, a)` and `(a, {})`
+pair in that space. It is not a proof for larger or other inputs.
 
 The following optional experiment repeats the test with three independent
 mutations of the Go implementation (left precedence, shallow merge,

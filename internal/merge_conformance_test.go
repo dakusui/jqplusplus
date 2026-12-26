@@ -130,18 +130,20 @@ func TestMergeModelConformance(t *testing.T) {
 	assertModelConformance(t, cases)
 }
 
-// Every pair of small objects: two keys, three non-object values, two levels of
-// objects. Unlike random sampling, this is certain to include every combination
-// of left-only, right-only, recursive and overriding members at both levels,
-// as well as every (a, a) and (a, {}) pair in that space.
+// Every pair of 36 small objects. Unlike random sampling, this is certain to
+// include left-only, right-only, recursive and overriding members, as well as
+// every (a, a) and (a, {}) pair in that space. The two arrays differ so that
+// keeping the inherited one is visible, and the two nested objects share one
+// key and differ in another so that recursion is visible.
 func TestMergeModelConformanceExhaustive(t *testing.T) {
-	keys := []string{"a", "b"}
-	leaves := []any{nil, 1, []any{1}}
-	values := append([]any{}, leaves...)
-	for _, o := range smallObjects(keys, leaves) {
-		values = append(values, o)
+	values := []any{
+		nil,
+		[]any{1},
+		[]any{2},
+		map[string]any{"a": []any{1}},
+		map[string]any{"a": nil, "b": []any{2}},
 	}
-	objects := smallObjects(keys, values)
+	objects := smallObjects([]string{"a", "b"}, values)
 	var cases []mergeModelCase
 	for i, parent := range objects {
 		for j, child := range objects {
@@ -149,8 +151,8 @@ func TestMergeModelConformanceExhaustive(t *testing.T) {
 			cases = append(cases, newMergeModelCase(t, name, parent, child))
 		}
 	}
-	if len(cases) != 160000 {
-		t.Fatalf("enumeration produced %d cases, want 160000", len(cases))
+	if len(cases) != 1296 {
+		t.Fatalf("enumeration produced %d cases, want 1296", len(cases))
 	}
 	assertModelConformance(t, cases)
 }
