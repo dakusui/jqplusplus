@@ -71,10 +71,11 @@ values (using Lean's stored scalar equality), objects and array lengths.
 Object layout and color are not observable. This is an extensional,
 recursive equality on valid JSON, not equality of the raw tree representation.
 
-`merge_idempotent` proves `SemEq (merge a a) a` under `WellFormedJson a`.
+The public theorems take `ValidJson` inputs: a JSON value bundled with a proof
+of `WellFormedJson`. `merge_idempotent` proves `SemEq (merge a a) a`.
 The stronger `merge_semEq` theorem proves `SemEq (merge a b) b` when
-`SemEq a b` and both `WellFormedJson a` and `WellFormedJson b`, including
-different tree layouts. The well-formedness premise requires strictly
+`SemEq a b`, including
+different tree layouts. Well-formedness requires strictly
 ordered in-order keys and recursively valid members of object values. Arrays
 are opaque to merge. It is not a full red-black invariant or JSON validator;
 we have not proven that parsing always establishes this premise.

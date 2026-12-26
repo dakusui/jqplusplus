@@ -256,6 +256,10 @@ mutual
   termination_by a => sizeOf a
 end
 
+-- A JSON value bundled with the proof that its object trees are well formed,
+-- so that theorem statements need no separate assumption for it.
+abbrev ValidJson := { j : Json // WellFormedJson j }
+
 private theorem valid_entries (a : Fields) :
     ValidFields a ↔ ∀ p ∈ entries WellFormedJson a, p.2 := by
   induction a with

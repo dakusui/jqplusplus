@@ -8,16 +8,16 @@ The supporting definitions, equivalence laws and proofs live in MergeProofSuppor
 -/
 
 /-- Merging an object with itself preserves its JSON meaning (idempotence). -/
-theorem merge_idempotent (a : Json) (valid : WellFormedJson a) :
-    SemEq (merge a a) a :=
-  (MergeProofSupport.merge_semEq_valid a a (SemEq.refl a) valid valid).1
+theorem merge_idempotent (a : ValidJson) :
+    SemEq (merge a.val a.val) a.val :=
+  (MergeProofSupport.merge_semEq_valid a.val a.val (SemEq.refl a.val)
+    a.property a.property).1
 
 /-- Merging semantically equal valid JSON values preserves their common meaning,
 even when their internal object trees differ. -/
-theorem merge_semEq (a b : Json) (h : SemEq a b)
-    (va : WellFormedJson a) (vb : WellFormedJson b) :
-    SemEq (merge a b) b :=
-  (MergeProofSupport.merge_semEq_valid a b h va vb).1
+theorem merge_semEq (a b : ValidJson) (h : SemEq a.val b.val) :
+    SemEq (merge a.val b.val) b.val :=
+  (MergeProofSupport.merge_semEq_valid a.val b.val h a.property b.property).1
 
 /-- An empty right object contributes no members, preserving the left object's meaning. -/
 theorem merge_empty_right_semEq (a : Fields) :
@@ -37,7 +37,6 @@ theorem merge_empty_right (a : Fields) :
 
 /-- Equal valid inputs also produce a result with ordered, recursively valid
 merge-relevant object trees. This is stronger than semantic equality alone. -/
-theorem merge_semEq_valid (a b : Json) (h : SemEq a b)
-    (va : WellFormedJson a) (vb : WellFormedJson b) :
-    SemEq (merge a b) b ∧ WellFormedJson (merge a b) :=
-  MergeProofSupport.merge_semEq_valid a b h va vb
+theorem merge_semEq_valid (a b : ValidJson) (h : SemEq a.val b.val) :
+    SemEq (merge a.val b.val) b.val ∧ WellFormedJson (merge a.val b.val) :=
+  MergeProofSupport.merge_semEq_valid a.val b.val h a.property b.property
