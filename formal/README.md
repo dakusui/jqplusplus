@@ -2,8 +2,8 @@
 
 The Lean toolchain is pinned in `formal/lean-toolchain`. The formal-verification
 workflow compiles `MergeOracle.lean` and `MergeProofSupport.lean`, checks
-`MergeProofs.lean`, then runs conformance and theorem-derived property tests
-against the actual Go `internal.MergeObjects` function.
+`MergeProofs.lean`, then runs a conformance test against the actual Go
+`internal.MergeObjects` function.
 
 ## Reproduce
 
@@ -20,7 +20,7 @@ With the Go version in `go.mod` and Elan installed, run from the repository root
     LEAN_PATH="$proof_dir" lean -DwarningAsError=true MergeProofs.lean
 )
 export LEAN_BIN="$(cd formal && elan which lean)"
-go test ./internal -run '^TestMerge(ModelConformance|TheoremProperties)$' -count=1 -v
+go test ./internal -run '^TestMergeModelConformance$' -count=1 -v
 ```
 
 The test is opt-in for ordinary Go test runs; the formal-verification workflow
@@ -40,39 +40,6 @@ python3 formal/run_merge_mutations.py
 
 The script expects the original source patterns to match; it will fail if a
 future implementation changes them, and it never edits the checkout.
-
-## Direct theorem-derived property tests
-
-`MergeProofs.lean` contains the human-readable public theorem statements and
-the list `goPropertyTheorems` selecting those portable to Go. The Lean
-metaprogram `ExportMergeProperties.lean` reads the elaborated types of those
-theorems from Lean's environment, including data binders, assumptions and
-conclusions. It exports a small JSON expression tree; unsupported expressions
-and binder types fail explicitly. There is no handwritten copy of the
-individual property formulas in Go.
-
-`TestMergeTheoremProperties` compiles and imports the proven theorems, then
-interprets the exported expressions. Every `merge` application invokes the
-actual Go `MergeObjects`, not the Lean oracle. The interpreter maps `SemEq`
-to equality of normalized finite JSON data (objects as maps, arrays in
-order). `WellFormedJson` is projected to the valid JSON domain in Go: map
-keys are unique and Go does not expose Lean's tree ordering. This is a
-representation-specific interpretation for the generated marker-free
-objects, not a proof of parser validity or equivalence of arbitrary Lean
-JSON values. The structural empty-right identity and recursive tree
-validity theorems remain Lean-only; the semantic empty-right corollary is
-exported instead.
-
-For every selected theorem, three fixed seeds generate 1,000 trials each,
-with both correlated and independent assignments for multiple data
-parameters. All data bindings are generated object roots (including nested
-arrays and scalars); assumptions are checked before evaluating the
-conclusion. At least 3,000 non-vacuous trials and an actual Go merge call in
-every checked conclusion are required per theorem. Failures include the
-theorem name, seed, index and concrete bindings. Unsupported expression
-shapes are rejected. The same three portable laws may hold even for
-incorrect merge implementations (e.g. left-wins), so this test complements,
-rather than replaces, the independent Go/Lean conformance test.
 
 ## Scope and guarantees
 

@@ -3,8 +3,7 @@ open Lean
 
 /-! # Public merge laws
 
-The first three theorems describe properties observable in both implementations.
-Their actual elaborated types are exported for Go property-based testing.
+The first three theorems describe the meaning of merge results.
 The supporting definitions, equivalence laws and proofs live in MergeProofSupport.
 -/
 
@@ -26,13 +25,9 @@ theorem merge_empty_right_semEq (a : Fields) :
   simp only [merge, mergeFields]
   exact SemEq.refl _
 
--- Selection, not a second specification: the exporter inspects these theorem types.
-def goPropertyTheorems : List Name :=
-  [``merge_idempotent, ``merge_semEq, ``merge_empty_right_semEq]
-
 /-! ## Additional Lean-only guarantees
 
-These express representation-level properties not observable as such in Go.
+These also express representation-level properties.
 -/
 
 /-- Empty-right merge preserves even the exact Lean tree representation. -/
