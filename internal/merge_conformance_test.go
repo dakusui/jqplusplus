@@ -177,6 +177,7 @@ func assertModelConformance(t *testing.T, cases []mergeModelCase) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, lean, "-DwarningAsError=true", "--run", oracle)
+	cmd.Dir = filepath.Dir(oracle) // so that elan picks formal/lean-toolchain
 	cmd.Stdin = &input
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
