@@ -1,0 +1,11 @@
+{
+  // JSON++ and YAML++ files are highlighted as their base formats.
+  "files.associations": {
+    "*.json++": "json",
+    "*.yaml++": "yaml",
+    "*.yml++": "yaml"
+  },
+  "[go]": {
+    "editor.formatOnSave": true
+  }
+}
