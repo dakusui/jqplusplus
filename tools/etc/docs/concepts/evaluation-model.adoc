@@ -83,6 +83,12 @@ The input file is read and converted to the JSON data model.
 The file format is determined from the file extension.
 YAML, TOML, JSON5, and HOCON files are decoded by their respective parsers and then normalised into the same `map[string]any` / `[]any` representation used for JSON internally.
 
+Every key of a YAML mapping, at any depth, becomes a JSON string.
+A scalar key becomes the text it is written as, without normalising it: `1.50` becomes `"1.50"` and `0x1F` becomes `"0x1F"`.
+A key tagged `!!binary` becomes the text it encodes, and an alias used as a key becomes the text of the scalar it refers to.
+A key that is `null`, a sequence or mapping used as a key, and two keys of one mapping that become the same string, such as `1` and `"1"`, are errors that name the line, following link:design-principles.html[Principle 2].
+Because the key is now a string, `yq{plus}{plus}` emits `1: a` as `'1': a`.
+
 `.jq` files are a special case: they are parsed as jq source code and registered as a named jq module rather than as a data object.
 The module name is the base filename without the extension.
 Any `eval:` expression in a file that includes such a `.jq` file via `$extends` or `$includes` can call functions defined in that module.

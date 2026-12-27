@@ -35,6 +35,10 @@ A surface syntax that carries several values in one input maps onto the JSON dat
 A YAML stream of several documents is a sequence of link:terminology.html[input documents], each of which is a JSON{plus}{plus} document of its own and is evaluated to its own JSON value.
 No input document is dropped, and none sees the content of another.
 
+A construct of the surface syntax that the JSON data model has no place for is either carried over without losing what was written, or rejected with an error; it is never dropped.
+A YAML mapping key, for example, may be a number, a boolean, or `null`, but a JSON object key is always a string.
+So a key such as `1.50` or `true` becomes the string it is written as, while a key that is `null`, or a sequence or mapping used as a key, is an error that names its line.
+
 === Principle 3 — Declarative Structural Reuse
 
 JSON{plus}{plus} introduces explicit constructs for expressing structural reuse.
