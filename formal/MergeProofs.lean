@@ -19,6 +19,17 @@ theorem merge_semEq (a b : TreeOrderedJson) (h : SemEq a.val b.val) :
     SemEq (merge a.val b.val) b.val :=
   (MergeProofSupport.merge_semEq_treeOrdered a.val b.val h a.property b.property).1
 
+/-- Two JSON values mean the same, counting every object member wherever it
+sits in Lean's internal tree. -/
+def JsonEq (a b : Json) : Prop := SemEq (normalize a) (normalize b)
+
+/-- Merging any two semantically equal JSON values, once normalized, preserves
+their common meaning. No condition on the inputs' internal trees is needed. -/
+theorem merge_jsonEq (a b : Json) (h : JsonEq a b) :
+    SemEq (merge (normalize a) (normalize b)) (normalize b) :=
+  merge_semEq ⟨normalize a, normalize_treeOrdered a⟩
+    ⟨normalize b, normalize_treeOrdered b⟩ h
+
 /-- An empty right object contributes no members, preserving the left object's meaning. -/
 theorem merge_empty_right_semEq (a : Fields) :
     SemEq (merge (.obj a) (.obj .leaf)) (.obj a) := by

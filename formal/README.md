@@ -81,6 +81,14 @@ ordered in-order keys and recursively tree-ordered members of object values. Arr
 are opaque to merge. It is not a full red-black invariant or JSON validator;
 we have not proven that parsing always establishes this premise.
 
+`normalize` rebuilds every object's tree by inserting its members one at a
+time, so its result is always `TreeOrdered` (`normalize_treeOrdered`), and it
+keeps the meaning of a value that already was (`normalize_semEq`). It descends
+through objects only; arrays stay opaque. `JsonEq a b` compares normalized
+values, and `merge_jsonEq` states that merging any two `JsonEq` values, once
+normalized, preserves their meaning. It makes no claim about merging raw,
+badly ordered trees.
+
 The proof establishes that `RBNode.insert` at an existing, retrievable key
 preserves any in-order projection whose old and new projected values agree,
 including through balancing rotations. For ordered trees, lookup agrees
