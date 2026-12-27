@@ -262,7 +262,10 @@ end
 /-- `a` and `b` are the same JSON value, however Lean stores them internally.
 It holds only between properly stored objects (`TreeOrdered`, as built by
 normal insertion), so `JsonEq a a` says that `a` is one. -/
-def JsonEq (a b : Json) : Prop := TreeOrdered a ∧ TreeOrdered b ∧ SemEq a b
+structure JsonEq (a b : Json) : Prop where
+  orderedA : TreeOrdered a
+  orderedB : TreeOrdered b
+  same : SemEq a b
 
 private theorem treeOrdered_entries (a : Fields) :
     TreeOrderedFields a ↔ ∀ p ∈ entries TreeOrdered a, p.2 := by
