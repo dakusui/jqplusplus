@@ -245,29 +245,29 @@ private theorem lookup_member (a : Fields) (k : String) (value : Json)
 
 -- Only merge-relevant object trees must be ordered; arrays are opaque.
 mutual
-  def Searchable : Json → Prop
-    | .obj f => Ordered f ∧ SearchableFields f
+  def TreeOrdered : Json → Prop
+    | .obj f => Ordered f ∧ TreeOrderedFields f
     | _ => True
   termination_by j => sizeOf j
 
-  def SearchableFields : Fields → Prop
+  def TreeOrderedFields : Fields → Prop
     | .leaf => True
-    | .node _ l _ v r => SearchableFields l ∧ Searchable v ∧ SearchableFields r
+    | .node _ l _ v r => TreeOrderedFields l ∧ TreeOrdered v ∧ TreeOrderedFields r
   termination_by a => sizeOf a
 end
 
--- Searchable means that lookup can reach every member: object trees are in
+-- TreeOrdered means that lookup can reach every member: object trees are in
 -- search order. It says nothing about the order of keys in JSON text.
--- SearchableJson bundles a value with that proof, so that theorem statements
+-- TreeOrderedJson bundles a value with that proof, so that theorem statements
 -- need no separate assumption for it.
-abbrev SearchableJson := { j : Json // Searchable j }
+abbrev TreeOrderedJson := { j : Json // TreeOrdered j }
 
-private theorem searchable_entries (a : Fields) :
-    SearchableFields a ↔ ∀ p ∈ entries Searchable a, p.2 := by
+private theorem treeOrdered_entries (a : Fields) :
+    TreeOrderedFields a ↔ ∀ p ∈ entries TreeOrdered a, p.2 := by
   induction a with
-  | leaf => simp [SearchableFields, entries]
+  | leaf => simp [TreeOrderedFields, entries]
   | node c l k v r ihl ihr =>
-    simp only [SearchableFields, entries, ihl, ihr, List.mem_append, List.mem_cons]
+    simp only [TreeOrderedFields, entries, ihl, ihr, List.mem_append, List.mem_cons]
     constructor
     · rintro ⟨hl, hv, hr⟩ p (h | h | h)
       · exact hl p h
@@ -277,53 +277,53 @@ private theorem searchable_entries (a : Fields) :
       exact ⟨fun p hp => h p (Or.inl hp), h _ (Or.inr (Or.inl rfl)),
         fun p hp => h p (Or.inr (Or.inr hp))⟩
 
--- Public invariant: a member of a searchable tree is itself searchable.
-theorem searchable_lookup (a : Fields) (k : String) (v : Json)
-    (h : a.find compare k = some v) (searchable : SearchableFields a) : Searchable v := by
+-- Public invariant: a member of a tree-ordered value is itself tree-ordered.
+theorem treeOrdered_lookup (a : Fields) (k : String) (v : Json)
+    (h : a.find compare k = some v) (treeOrd : TreeOrderedFields a) : TreeOrdered v := by
   induction a with
   | leaf => simp [RBNode.find] at h
   | node c l key old r ihl ihr =>
     simp only [RBNode.find] at h
-    simp only [SearchableFields] at searchable
+    simp only [TreeOrderedFields] at treeOrd
     cases hc : compare k key with
-    | lt => exact ihl (by simpa [hc] using h) searchable.1
+    | lt => exact ihl (by simpa [hc] using h) treeOrd.1
     | eq =>
       have e : old = v := by simpa [hc] using h
-      simpa [e] using searchable.2.1
-    | gt => exact ihr (by simpa [hc] using h) searchable.2.2
+      simpa [e] using treeOrd.2.1
+    | gt => exact ihr (by simpa [hc] using h) treeOrd.2.2
 
--- Public invariant: replacing a found member with a searchable value preserves searchability.
-theorem searchable_insert_preserves (a : Fields) (k : String) (old v : Json)
-    (h : a.find compare k = some old) (searchable : SearchableFields a) (sv : Searchable v) :
-    SearchableFields (a.insert compare k v) := by
-  have vo := searchable_lookup a k old h searchable
-  have e : Searchable v = Searchable old := propext ⟨fun _ => vo, fun _ => sv⟩
-  have he := entries_insert_preserves Searchable a k old v h e
-  rw [searchable_entries, he]
-  exact (searchable_entries a).mp searchable
+-- Public invariant: replacing a found member with a tree-ordered value preserves tree order.
+theorem treeOrdered_insert_preserves (a : Fields) (k : String) (old v : Json)
+    (h : a.find compare k = some old) (treeOrd : TreeOrderedFields a) (sv : TreeOrdered v) :
+    TreeOrderedFields (a.insert compare k v) := by
+  have vo := treeOrdered_lookup a k old h treeOrd
+  have e : TreeOrdered v = TreeOrdered old := propext ⟨fun _ => vo, fun _ => sv⟩
+  have he := entries_insert_preserves TreeOrdered a k old v h e
+  rw [treeOrdered_entries, he]
+  exact (treeOrdered_entries a).mp treeOrd
 
 -- The right subtree is covered when all of its members can be retrieved
--- from the accumulator with the same meaning and have searchable nested values.
+-- from the accumulator with the same meaning and have tree-ordered nested values.
 def Covered (a : Fields) : Fields → Prop
   | .leaf => True
   | .node _ l k v r =>
-    OptSemEq (a.find compare k) (some v) ∧ Searchable v ∧ Covered a l ∧ Covered a r
+    OptSemEq (a.find compare k) (some v) ∧ TreeOrdered v ∧ Covered a l ∧ Covered a r
 
 private theorem covered_of_members (a b : Fields)
     (h : ∀ k v, (k, v) ∈ entries id b → a.find compare k = some v)
-    (searchable : SearchableFields b) : Covered a b := by
+    (treeOrd : TreeOrderedFields b) : Covered a b := by
   induction b with
   | leaf => simp [Covered]
   | node c l k v r ihl ihr =>
-    simp only [SearchableFields] at searchable
+    simp only [TreeOrderedFields] at treeOrd
     simp only [Covered]
     have hk : a.find compare k = some v := h k v (by simp [entries])
-    exact ⟨by rw [hk]; exact OptSemEq.refl _, searchable.2.1,
-      ihl (fun key val hp => h key val (by simp [entries, hp])) searchable.1,
-      ihr (fun key val hp => h key val (by simp [entries, hp])) searchable.2.2⟩
+    exact ⟨by rw [hk]; exact OptSemEq.refl _, treeOrd.2.1,
+      ihl (fun key val hp => h key val (by simp [entries, hp])) treeOrd.1,
+      ihr (fun key val hp => h key val (by simp [entries, hp])) treeOrd.2.2⟩
 
-private theorem covered_self (a : Fields) (ord : Ordered a) (searchable : SearchableFields a) :
-    Covered a a := covered_of_members a a (fun k v h => lookup_member a k v h ord) searchable
+private theorem covered_self (a : Fields) (ord : Ordered a) (treeOrd : TreeOrderedFields a) :
+    Covered a a := covered_of_members a a (fun k v h => lookup_member a k v h ord) treeOrd
 
 private theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Covered a b) :
     Covered a' b := by
@@ -336,37 +336,37 @@ private theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Cov
 mutual
   -- Stronger than idempotence: merge semantically equal objects, even
   -- with different layouts, and retain the needed ordering invariant.
-  private theorem merge_semEq_searchable_aux (a b : Json) (h : SemEq a b)
-      (sa : Searchable a) (sb : Searchable b) :
-      SemEq (merge a b) b ∧ Searchable (merge a b) := by
+  private theorem merge_semEq_treeOrdered_aux (a b : Json) (h : SemEq a b)
+      (sa : TreeOrdered a) (sb : TreeOrdered b) :
+      SemEq (merge a b) b ∧ TreeOrdered (merge a b) := by
     cases a <;> cases b <;> try (simp [merge]; exact ⟨SemEq.refl _, sb⟩)
     case obj.obj a b =>
-      simp only [Searchable] at sa sb
+      simp only [TreeOrdered] at sa sb
       rw [merge]
       have hfields := objects_semEq.mp h
       have hcoveredA := covered_congr b a b hfields (covered_self b sb.1 sb.2)
-      obtain ⟨p, ord, searchable⟩ := mergeFields_preserves a b hcoveredA sa.1 sa.2
-      exact ⟨objects_semEq.mpr (p.trans hfields), by simp [Searchable, ord, searchable]⟩
+      obtain ⟨p, ord, treeOrd⟩ := mergeFields_preserves a b hcoveredA sa.1 sa.2
+      exact ⟨objects_semEq.mpr (p.trans hfields), by simp [TreeOrdered, ord, treeOrd]⟩
   termination_by sizeOf b
 
   private theorem mergeFields_preserves (a b : Fields) (h : Covered a b)
-      (ord : Ordered a) (searchable : SearchableFields a) :
-      FieldsSemEq (mergeFields a b) a ∧ Ordered (mergeFields a b) ∧ SearchableFields (mergeFields a b) := by
+      (ord : Ordered a) (treeOrd : TreeOrderedFields a) :
+      FieldsSemEq (mergeFields a b) a ∧ Ordered (mergeFields a b) ∧ TreeOrderedFields (mergeFields a b) := by
     cases b with
-    | leaf => rw [mergeFields]; exact ⟨FieldsSemEq.refl _, ord, searchable⟩
+    | leaf => rw [mergeFields]; exact ⟨FieldsSemEq.refl _, ord, treeOrd⟩
     | node c l k v r =>
       simp only [Covered] at h
       obtain ⟨hk, hv, hl, hr⟩ := h
       let a' := mergeFields a l
-      obtain ⟨pl, ol, vl⟩ := mergeFields_preserves a l hl ord searchable
+      obtain ⟨pl, ol, vl⟩ := mergeFields_preserves a l hl ord treeOrd
       obtain ⟨old, hf, he⟩ := optSemEq_some ((pl k).trans hk)
-      have vo := searchable_lookup a' k old hf vl
-      obtain ⟨pm, vm⟩ := merge_semEq_searchable_aux old v he vo hv
+      have vo := treeOrdered_lookup a' k old hf vl
+      obtain ⟨pm, vm⟩ := merge_semEq_treeOrdered_aux old v he vo hv
       have pm' : SemEq (merge old v) old := OptSemEq.trans pm (OptSemEq.symm he)
       let a'' := a'.insert compare k (merge old v)
       have pu : FieldsSemEq a'' a' := insert_semEq_preserves a' k old _ hf pm' ol
       have ou : Ordered a'' := ordered_insert_preserves a' k old _ hf ol
-      have vu : SearchableFields a'' := searchable_insert_preserves a' k old _ hf vl vm
+      have vu : TreeOrderedFields a'' := treeOrdered_insert_preserves a' k old _ hf vl vm
       have pr : FieldsSemEq a'' a := pu.trans pl
       have coveredR := covered_congr a a'' r pr hr
       obtain ⟨pR, oR, vR⟩ := mergeFields_preserves a'' r coveredR ou vu
@@ -378,10 +378,10 @@ end
 
 -- Bridge to the public theorem declarations; the mutually recursive
 -- proof and its coverage invariant remain private in this module.
-theorem MergeProofSupport.merge_semEq_searchable (a b : Json) (h : SemEq a b)
-    (sa : Searchable a) (sb : Searchable b) :
-    SemEq (merge a b) b ∧ Searchable (merge a b) :=
-  merge_semEq_searchable_aux a b h sa sb
+theorem MergeProofSupport.merge_semEq_treeOrdered (a b : Json) (h : SemEq a b)
+    (sa : TreeOrdered a) (sb : TreeOrdered b) :
+    SemEq (merge a b) b ∧ TreeOrdered (merge a b) :=
+  merge_semEq_treeOrdered_aux a b h sa sb
 
 -- Proof regressions: absence is not null; differently laid-out trees
 -- can represent the same object and can be merged semantically idempotently.
@@ -421,14 +421,14 @@ private theorem layouts_semEq : SemEq (.obj leftLayout) (.obj rightLayout) := by
       subst k
       exact (by decide : compare "a" "b" ≠ Ordering.gt) hb
 
-private theorem leftLayout_searchable : Searchable (.obj leftLayout) := by
+private theorem leftLayout_treeOrdered : TreeOrdered (.obj leftLayout) := by
   have ha : compare "a" "b" = Ordering.lt := by decide
-  simp [Searchable, SearchableFields, leftLayout, Ordered, keys, ha]
+  simp [TreeOrdered, TreeOrderedFields, leftLayout, Ordered, keys, ha]
 
-private theorem rightLayout_searchable : Searchable (.obj rightLayout) := by
+private theorem rightLayout_treeOrdered : TreeOrdered (.obj rightLayout) := by
   have ha : compare "a" "b" = Ordering.lt := by decide
-  simp [Searchable, SearchableFields, rightLayout, Ordered, keys, ha]
+  simp [TreeOrdered, TreeOrderedFields, rightLayout, Ordered, keys, ha]
 
 example : SemEq (merge (.obj leftLayout) (.obj rightLayout)) (.obj rightLayout) :=
-  (MergeProofSupport.merge_semEq_searchable _ _ layouts_semEq leftLayout_searchable rightLayout_searchable).1
+  (MergeProofSupport.merge_semEq_treeOrdered _ _ layouts_semEq leftLayout_treeOrdered rightLayout_treeOrdered).1
 

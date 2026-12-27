@@ -71,12 +71,12 @@ values (using Lean's stored scalar equality), objects and array lengths.
 Object layout and color are not observable. This is an extensional,
 recursive equality on searchable JSON, not equality of the raw tree representation.
 
-The public theorems take `SearchableJson` inputs: a JSON value bundled with a proof
-of `Searchable`, meaning that lookup can reach every member.
+The public theorems take `TreeOrderedJson` inputs: a JSON value bundled with a proof
+of `TreeOrdered`, meaning that lookup can reach every member.
 `merge_idempotent` proves `SemEq (merge a a) a`.
 The stronger `merge_semEq` theorem proves `SemEq (merge a b) b` when
 `SemEq a b`, including
-different tree layouts. `Searchable` requires strictly
+different tree layouts. `TreeOrdered` requires strictly
 ordered in-order keys and recursively searchable members of object values. Arrays
 are opaque to merge. It is not a full red-black invariant or JSON validator;
 we have not proven that parsing always establishes this premise.
