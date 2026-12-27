@@ -5,6 +5,9 @@ on:
   pull_request:
     paths:
       - 'formal/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'go.sum'
       - '.github/workflows/formal-verification.yml'
 
 permissions:
@@ -21,6 +24,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
       - name: Install Elan
         run: |
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
@@ -30,4 +37,16 @@ jobs:
         run: |
           lean --version
           lean -DwarningAsError=true OverrideAssociativity.lean
-          echo 'Lean verified override_assoc successfully.'
+          proof_dir="$(mktemp -d)"
+          trap 'rm -rf "$proof_dir"' EXIT
+          lean -DwarningAsError=true -o "$proof_dir/MergeOracle.olean" MergeOracle.lean
+          LEAN_PATH="$proof_dir" lean -DwarningAsError=true -o "$proof_dir/MergeProofSupport.olean" MergeProofSupport.lean
+          LEAN_PATH="$proof_dir" lean -DwarningAsError=true MergeProofs.lean
+          echo 'Lean verified override_assoc and the merge model properties successfully.'
+      - name: Compare Go merge with Lean model
+        working-directory: .
+        run: |
+          LEAN_BIN="$(cd formal && elan which lean)"
+          test -x "$LEAN_BIN"
+          export LEAN_BIN
+          go test ./internal -run '^TestMergeModelConformance(Exhaustive)?$' -count=1 -v
