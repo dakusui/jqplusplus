@@ -71,23 +71,22 @@ values (using Lean's stored scalar equality), objects and array lengths.
 Object layout and color are not observable. This is an extensional,
 recursive equality on tree-ordered JSON, not equality of the raw tree representation.
 
-The public theorems take `TreeOrderedJson` inputs: a JSON value bundled with a proof
-of `TreeOrdered`, meaning that every object's search tree is in order.
-`merge_idempotent` proves `SemEq (merge a a) a`.
-The stronger `merge_semEq` theorem proves `SemEq (merge a b) b` when
-`SemEq a b`, including
-different tree layouts. `TreeOrdered` requires strictly
-ordered in-order keys and recursively tree-ordered members of object values. Arrays
-are opaque to merge. It is not a full red-black invariant or JSON validator;
-we have not proven that parsing always establishes this premise.
+The public theorems use `JsonEq a b`: `a` and `b` are the same JSON value,
+however Lean stores them. It holds only between `TreeOrdered` values (every
+object's search tree is in order, as normal insertion builds it) that are
+`SemEq`. `merge_idempotent` proves `JsonEq (merge a a) a` given `JsonEq a a`,
+and `merge_jsonEq` proves `JsonEq (merge a b) b` given `JsonEq a b`, including
+different tree layouts. Arrays are opaque to merge. `TreeOrdered` is not a full
+red-black invariant or JSON validator; we have not proven that parsing always
+establishes it.
+
+The condition cannot be dropped. A hand-built tree can store a key twice, and
+merging such a tree can give a value that differs in meaning from it.
 
 `normalize` rebuilds every object's tree by inserting its members one at a
 time, so its result is always `TreeOrdered` (`normalize_treeOrdered`), and it
 keeps the meaning of a value that already was (`normalize_semEq`). It descends
-through objects only; arrays stay opaque. `JsonEq a b` compares normalized
-values, and `merge_jsonEq` states that merging any two `JsonEq` values, once
-normalized, preserves their meaning. It makes no claim about merging raw,
-badly ordered trees.
+through objects only. The public theorems do not use it.
 
 The proof establishes that `RBNode.insert` at an existing, retrievable key
 preserves any in-order projection whose old and new projected values agree,

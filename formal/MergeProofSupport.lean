@@ -258,9 +258,11 @@ end
 
 -- TreeOrdered means that every object's search tree is in order, so lookup can
 -- reach every member. It says nothing about the order of keys in JSON text.
--- TreeOrderedJson bundles a value with that proof, so that theorem statements
--- need no separate assumption for it.
-abbrev TreeOrderedJson := { j : Json // TreeOrdered j }
+
+/-- `a` and `b` are the same JSON value, however Lean stores them internally.
+It holds only between properly stored objects (`TreeOrdered`, as built by
+normal insertion), so `JsonEq a a` says that `a` is one. -/
+def JsonEq (a b : Json) : Prop := TreeOrdered a ∧ TreeOrdered b ∧ SemEq a b
 
 private theorem treeOrdered_entries (a : Fields) :
     TreeOrderedFields a ↔ ∀ p ∈ entries TreeOrdered a, p.2 := by
