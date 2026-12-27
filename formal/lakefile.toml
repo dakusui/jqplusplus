@@ -1,0 +1,16 @@
+# Lets editors (and `lake build`) resolve the imports between these files.
+# The formal-verification workflow compiles them with `lean` directly.
+name = "formal"
+defaultTargets = ["MergeOracle", "MergeProofSupport", "MergeProofs", "OverrideAssociativity"]
+
+[[lean_lib]]
+name = "MergeOracle"
+
+[[lean_lib]]
+name = "MergeProofSupport"
+
+[[lean_lib]]
+name = "MergeProofs"
+
+[[lean_lib]]
+name = "OverrideAssociativity"

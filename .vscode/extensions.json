@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "golang.go",
+    "leanprover.lean4",
+    "asciidoctor.asciidoctor-vscode"
+  ]
+}

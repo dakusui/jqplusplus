@@ -47,6 +47,13 @@ python3 formal/run_merge_mutations.py
 The script expects the original source patterns to match; it will fail if a
 future implementation changes them, and it never edits the checkout.
 
+## Editing
+
+`lakefile.toml` lets editors resolve the imports between these files. To check
+all proofs without the temporary directory used above, run `lake build --wfail`
+in `formal/`. The workflow calls `lean` directly, so add a new `.lean` file to
+both the workflow and `lakefile.toml`.
+
 ## Scope and guarantees
 
 `MergeOracle.lean` defines ordinary recursive object merge. Null is distinct

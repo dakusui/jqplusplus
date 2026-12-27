@@ -30,6 +30,16 @@ make build
 make test
 ----
 
+== Using VS Code
+
+The repository includes a VS Code workspace configuration in `.vscode/`.
+Open the repository root and install the recommended extensions when VS Code offers them.
+
+* *Terminal > Run Task* lists the build, test and autotest tasks, and two for the formal verification in `formal/`.
+* *Run and Debug* has `jq{plus}{plus}: current file`, which debugs the command with the open file as its input.
+* The formal verification tasks need link:https://github.com/leanprover/elan[Elan].
+It installs the Lean version pinned in `formal/lean-toolchain`.
+
 == Documentation Conventions
 
 Documentation conventions for agents and contributors are recorded in link:AGENTS.md[AGENTS.md].
