@@ -143,8 +143,6 @@ func TestParseYAMLDocuments_NonStringKeysBelowRoot(t *testing.T) {
 			map[string]any{"hi": "a", "b": []any{map[string]any{"hi": "x"}}}},
 		{"alias to a string as a key", "a: &k x\nb: [{*k : v, 1: w}]\n",
 			map[string]any{"a": "x", "b": []any{map[string]any{"x": "v", "1": "w"}}}},
-		{"null key is dropped", "~: a\nb: [{~: x, 1: y}]\n",
-			map[string]any{"b": []any{map[string]any{"1": "y"}}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -159,14 +157,20 @@ func TestParseYAMLDocuments_NonStringKeysBelowRoot(t *testing.T) {
 	}
 }
 
-// A collection used as a key is rejected below the root as it is at the root,
-// with an error that names the line.
+// A key that is null or a collection is rejected below the root as it is at
+// the root, with an error that names the line, and so are two keys that read
+// as the same string. None of them is dropped.
 func TestParseYAMLDocuments_CollectionKeyBelowRoot(t *testing.T) {
 	cases := map[string]string{
 		"[1, 2]: a\n":                 "line 1: a sequence cannot be a mapping key",
 		"a:\n  - [1, 2]: x\n":         "line 2: a sequence cannot be a mapping key",
 		"a: &m {b: 1}\nc: {*m : x}\n": "line 2: a mapping cannot be a mapping key",
 		"a: [{1: x, '1': y}]\n":       "already defined",
+		"~: a\n":                      "line 1: a null cannot be a mapping key",
+		"a: 1\nb: {~: x, c: y}\n":     "line 2: a null cannot be a mapping key",
+		"b: [{null: x}]\n":            "line 1: a null cannot be a mapping key",
+		"? \n: v\n":                   "line 1: a null cannot be a mapping key",
+		"a: &n ~\nb: {*n : x}\n":      "line 2: a null cannot be a mapping key",
 	}
 	for input, expected := range cases {
 		docs := parseYAMLDocuments([]byte(input))
