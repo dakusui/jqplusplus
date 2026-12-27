@@ -19,7 +19,7 @@ theorem merge_jsonEq (a b : Json) (h : JsonEq a b) :
   have m := MergeProofSupport.merge_semEq_treeOrdered a b h.2.2 h.1 h.2.1
   ⟨m.2, h.2.1, m.1⟩
 
-/-- An empty right object changes nothing, not even Lean's internal tree. -/
-theorem merge_empty_right (a : Fields) :
-    merge (.obj a) (.obj .leaf) = .obj a := by
-  simp [merge, mergeFields]
+/-- Merging an empty object onto an object changes nothing. -/
+theorem merge_empty_right (a) :
+    merge (.obj a) (Json.mkObj []) = .obj a := by
+  simp [Json.mkObj, Id.run, merge, mergeFields]
