@@ -10,14 +10,16 @@ MergeProofSupport, together with the proofs.
 /-- Merging an object with itself gives the same JSON value (idempotence). -/
 theorem merge_idempotent (a : Json) (h : JsonEq a a) :
     JsonEq (merge a a) a :=
-  have m := MergeProofSupport.merge_semEq_treeOrdered a a h.2.2 h.1 h.1
-  ⟨m.2, h.1, m.1⟩
+  have ⟨same, ordered⟩ :=
+    merge_semEq_treeOrdered a a h.same h.orderedA h.orderedA
+  { orderedA := ordered, orderedB := h.orderedA, same := same }
 
 /-- Merging two equal JSON values gives that same value. -/
 theorem merge_jsonEq (a b : Json) (h : JsonEq a b) :
     JsonEq (merge a b) b :=
-  have m := MergeProofSupport.merge_semEq_treeOrdered a b h.2.2 h.1 h.2.1
-  ⟨m.2, h.2.1, m.1⟩
+  have ⟨same, ordered⟩ :=
+    merge_semEq_treeOrdered a b h.same h.orderedA h.orderedB
+  { orderedA := ordered, orderedB := h.orderedB, same := same }
 
 /-- Merging an empty object onto an object changes nothing. -/
 theorem merge_empty_right (a) :
