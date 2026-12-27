@@ -245,27 +245,29 @@ private theorem lookup_member (a : Fields) (k : String) (value : Json)
 
 -- Only merge-relevant object trees must be ordered; arrays are opaque.
 mutual
-  def WellFormedJson : Json → Prop
-    | .obj f => Ordered f ∧ ValidFields f
+  def Searchable : Json → Prop
+    | .obj f => Ordered f ∧ SearchableFields f
     | _ => True
   termination_by j => sizeOf j
 
-  def ValidFields : Fields → Prop
+  def SearchableFields : Fields → Prop
     | .leaf => True
-    | .node _ l _ v r => ValidFields l ∧ WellFormedJson v ∧ ValidFields r
+    | .node _ l _ v r => SearchableFields l ∧ Searchable v ∧ SearchableFields r
   termination_by a => sizeOf a
 end
 
--- A JSON value bundled with the proof that its object trees are well formed,
--- so that theorem statements need no separate assumption for it.
-abbrev ValidJson := { j : Json // WellFormedJson j }
+-- Searchable means that lookup can reach every member: object trees are in
+-- search order. It says nothing about the order of keys in JSON text.
+-- SearchableJson bundles a value with that proof, so that theorem statements
+-- need no separate assumption for it.
+abbrev SearchableJson := { j : Json // Searchable j }
 
-private theorem valid_entries (a : Fields) :
-    ValidFields a ↔ ∀ p ∈ entries WellFormedJson a, p.2 := by
+private theorem searchable_entries (a : Fields) :
+    SearchableFields a ↔ ∀ p ∈ entries Searchable a, p.2 := by
   induction a with
-  | leaf => simp [ValidFields, entries]
+  | leaf => simp [SearchableFields, entries]
   | node c l k v r ihl ihr =>
-    simp only [ValidFields, entries, ihl, ihr, List.mem_append, List.mem_cons]
+    simp only [SearchableFields, entries, ihl, ihr, List.mem_append, List.mem_cons]
     constructor
     · rintro ⟨hl, hv, hr⟩ p (h | h | h)
       · exact hl p h
@@ -275,53 +277,53 @@ private theorem valid_entries (a : Fields) :
       exact ⟨fun p hp => h p (Or.inl hp), h _ (Or.inr (Or.inl rfl)),
         fun p hp => h p (Or.inr (Or.inr hp))⟩
 
--- Public validity invariant: retrieving a member of a valid tree yields a valid value.
-theorem valid_lookup (a : Fields) (k : String) (v : Json)
-    (h : a.find compare k = some v) (valid : ValidFields a) : WellFormedJson v := by
+-- Public invariant: a member of a searchable tree is itself searchable.
+theorem searchable_lookup (a : Fields) (k : String) (v : Json)
+    (h : a.find compare k = some v) (searchable : SearchableFields a) : Searchable v := by
   induction a with
   | leaf => simp [RBNode.find] at h
   | node c l key old r ihl ihr =>
     simp only [RBNode.find] at h
-    simp only [ValidFields] at valid
+    simp only [SearchableFields] at searchable
     cases hc : compare k key with
-    | lt => exact ihl (by simpa [hc] using h) valid.1
+    | lt => exact ihl (by simpa [hc] using h) searchable.1
     | eq =>
       have e : old = v := by simpa [hc] using h
-      simpa [e] using valid.2.1
-    | gt => exact ihr (by simpa [hc] using h) valid.2.2
+      simpa [e] using searchable.2.1
+    | gt => exact ihr (by simpa [hc] using h) searchable.2.2
 
--- Public validity invariant: replacing a found member with a valid value preserves validity.
-theorem valid_insert_preserves (a : Fields) (k : String) (old v : Json)
-    (h : a.find compare k = some old) (valid : ValidFields a) (vv : WellFormedJson v) :
-    ValidFields (a.insert compare k v) := by
-  have vo := valid_lookup a k old h valid
-  have e : WellFormedJson v = WellFormedJson old := propext ⟨fun _ => vo, fun _ => vv⟩
-  have he := entries_insert_preserves WellFormedJson a k old v h e
-  rw [valid_entries, he]
-  exact (valid_entries a).mp valid
+-- Public invariant: replacing a found member with a searchable value preserves searchability.
+theorem searchable_insert_preserves (a : Fields) (k : String) (old v : Json)
+    (h : a.find compare k = some old) (searchable : SearchableFields a) (sv : Searchable v) :
+    SearchableFields (a.insert compare k v) := by
+  have vo := searchable_lookup a k old h searchable
+  have e : Searchable v = Searchable old := propext ⟨fun _ => vo, fun _ => sv⟩
+  have he := entries_insert_preserves Searchable a k old v h e
+  rw [searchable_entries, he]
+  exact (searchable_entries a).mp searchable
 
 -- The right subtree is covered when all of its members can be retrieved
--- from the accumulator with the same meaning and have valid nested values.
+-- from the accumulator with the same meaning and have searchable nested values.
 def Covered (a : Fields) : Fields → Prop
   | .leaf => True
   | .node _ l k v r =>
-    OptSemEq (a.find compare k) (some v) ∧ WellFormedJson v ∧ Covered a l ∧ Covered a r
+    OptSemEq (a.find compare k) (some v) ∧ Searchable v ∧ Covered a l ∧ Covered a r
 
 private theorem covered_of_members (a b : Fields)
     (h : ∀ k v, (k, v) ∈ entries id b → a.find compare k = some v)
-    (valid : ValidFields b) : Covered a b := by
+    (searchable : SearchableFields b) : Covered a b := by
   induction b with
   | leaf => simp [Covered]
   | node c l k v r ihl ihr =>
-    simp only [ValidFields] at valid
+    simp only [SearchableFields] at searchable
     simp only [Covered]
     have hk : a.find compare k = some v := h k v (by simp [entries])
-    exact ⟨by rw [hk]; exact OptSemEq.refl _, valid.2.1,
-      ihl (fun key val hp => h key val (by simp [entries, hp])) valid.1,
-      ihr (fun key val hp => h key val (by simp [entries, hp])) valid.2.2⟩
+    exact ⟨by rw [hk]; exact OptSemEq.refl _, searchable.2.1,
+      ihl (fun key val hp => h key val (by simp [entries, hp])) searchable.1,
+      ihr (fun key val hp => h key val (by simp [entries, hp])) searchable.2.2⟩
 
-private theorem covered_self (a : Fields) (ord : Ordered a) (valid : ValidFields a) :
-    Covered a a := covered_of_members a a (fun k v h => lookup_member a k v h ord) valid
+private theorem covered_self (a : Fields) (ord : Ordered a) (searchable : SearchableFields a) :
+    Covered a a := covered_of_members a a (fun k v h => lookup_member a k v h ord) searchable
 
 private theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Covered a b) :
     Covered a' b := by
@@ -334,37 +336,37 @@ private theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Cov
 mutual
   -- Stronger than idempotence: merge semantically equal objects, even
   -- with different layouts, and retain the needed ordering invariant.
-  private theorem merge_semEq_valid_aux (a b : Json) (h : SemEq a b)
-      (va : WellFormedJson a) (vb : WellFormedJson b) :
-      SemEq (merge a b) b ∧ WellFormedJson (merge a b) := by
-    cases a <;> cases b <;> try (simp [merge]; exact ⟨SemEq.refl _, vb⟩)
+  private theorem merge_semEq_searchable_aux (a b : Json) (h : SemEq a b)
+      (sa : Searchable a) (sb : Searchable b) :
+      SemEq (merge a b) b ∧ Searchable (merge a b) := by
+    cases a <;> cases b <;> try (simp [merge]; exact ⟨SemEq.refl _, sb⟩)
     case obj.obj a b =>
-      simp only [WellFormedJson] at va vb
+      simp only [Searchable] at sa sb
       rw [merge]
       have hfields := objects_semEq.mp h
-      have hcoveredA := covered_congr b a b hfields (covered_self b vb.1 vb.2)
-      obtain ⟨p, ord, valid⟩ := mergeFields_preserves a b hcoveredA va.1 va.2
-      exact ⟨objects_semEq.mpr (p.trans hfields), by simp [WellFormedJson, ord, valid]⟩
+      have hcoveredA := covered_congr b a b hfields (covered_self b sb.1 sb.2)
+      obtain ⟨p, ord, searchable⟩ := mergeFields_preserves a b hcoveredA sa.1 sa.2
+      exact ⟨objects_semEq.mpr (p.trans hfields), by simp [Searchable, ord, searchable]⟩
   termination_by sizeOf b
 
   private theorem mergeFields_preserves (a b : Fields) (h : Covered a b)
-      (ord : Ordered a) (valid : ValidFields a) :
-      FieldsSemEq (mergeFields a b) a ∧ Ordered (mergeFields a b) ∧ ValidFields (mergeFields a b) := by
+      (ord : Ordered a) (searchable : SearchableFields a) :
+      FieldsSemEq (mergeFields a b) a ∧ Ordered (mergeFields a b) ∧ SearchableFields (mergeFields a b) := by
     cases b with
-    | leaf => rw [mergeFields]; exact ⟨FieldsSemEq.refl _, ord, valid⟩
+    | leaf => rw [mergeFields]; exact ⟨FieldsSemEq.refl _, ord, searchable⟩
     | node c l k v r =>
       simp only [Covered] at h
       obtain ⟨hk, hv, hl, hr⟩ := h
       let a' := mergeFields a l
-      obtain ⟨pl, ol, vl⟩ := mergeFields_preserves a l hl ord valid
+      obtain ⟨pl, ol, vl⟩ := mergeFields_preserves a l hl ord searchable
       obtain ⟨old, hf, he⟩ := optSemEq_some ((pl k).trans hk)
-      have vo := valid_lookup a' k old hf vl
-      obtain ⟨pm, vm⟩ := merge_semEq_valid_aux old v he vo hv
+      have vo := searchable_lookup a' k old hf vl
+      obtain ⟨pm, vm⟩ := merge_semEq_searchable_aux old v he vo hv
       have pm' : SemEq (merge old v) old := OptSemEq.trans pm (OptSemEq.symm he)
       let a'' := a'.insert compare k (merge old v)
       have pu : FieldsSemEq a'' a' := insert_semEq_preserves a' k old _ hf pm' ol
       have ou : Ordered a'' := ordered_insert_preserves a' k old _ hf ol
-      have vu : ValidFields a'' := valid_insert_preserves a' k old _ hf vl vm
+      have vu : SearchableFields a'' := searchable_insert_preserves a' k old _ hf vl vm
       have pr : FieldsSemEq a'' a := pu.trans pl
       have coveredR := covered_congr a a'' r pr hr
       obtain ⟨pR, oR, vR⟩ := mergeFields_preserves a'' r coveredR ou vu
@@ -376,10 +378,10 @@ end
 
 -- Bridge to the public theorem declarations; the mutually recursive
 -- proof and its coverage invariant remain private in this module.
-theorem MergeProofSupport.merge_semEq_valid (a b : Json) (h : SemEq a b)
-    (va : WellFormedJson a) (vb : WellFormedJson b) :
-    SemEq (merge a b) b ∧ WellFormedJson (merge a b) :=
-  merge_semEq_valid_aux a b h va vb
+theorem MergeProofSupport.merge_semEq_searchable (a b : Json) (h : SemEq a b)
+    (sa : Searchable a) (sb : Searchable b) :
+    SemEq (merge a b) b ∧ Searchable (merge a b) :=
+  merge_semEq_searchable_aux a b h sa sb
 
 -- Proof regressions: absence is not null; differently laid-out trees
 -- can represent the same object and can be merged semantically idempotently.
@@ -419,14 +421,14 @@ private theorem layouts_semEq : SemEq (.obj leftLayout) (.obj rightLayout) := by
       subst k
       exact (by decide : compare "a" "b" ≠ Ordering.gt) hb
 
-private theorem leftLayout_valid : WellFormedJson (.obj leftLayout) := by
+private theorem leftLayout_searchable : Searchable (.obj leftLayout) := by
   have ha : compare "a" "b" = Ordering.lt := by decide
-  simp [WellFormedJson, ValidFields, leftLayout, Ordered, keys, ha]
+  simp [Searchable, SearchableFields, leftLayout, Ordered, keys, ha]
 
-private theorem rightLayout_valid : WellFormedJson (.obj rightLayout) := by
+private theorem rightLayout_searchable : Searchable (.obj rightLayout) := by
   have ha : compare "a" "b" = Ordering.lt := by decide
-  simp [WellFormedJson, ValidFields, rightLayout, Ordered, keys, ha]
+  simp [Searchable, SearchableFields, rightLayout, Ordered, keys, ha]
 
 example : SemEq (merge (.obj leftLayout) (.obj rightLayout)) (.obj rightLayout) :=
-  (MergeProofSupport.merge_semEq_valid _ _ layouts_semEq leftLayout_valid rightLayout_valid).1
+  (MergeProofSupport.merge_semEq_searchable _ _ layouts_semEq leftLayout_searchable rightLayout_searchable).1
 
