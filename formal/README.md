@@ -69,15 +69,15 @@ checked examples. Running the model does not require either proof module.
 index). The observations distinguish missing paths, explicit null, atomic
 values (using Lean's stored scalar equality), objects and array lengths.
 Object layout and color are not observable. This is an extensional,
-recursive equality on searchable JSON, not equality of the raw tree representation.
+recursive equality on tree-ordered JSON, not equality of the raw tree representation.
 
 The public theorems take `TreeOrderedJson` inputs: a JSON value bundled with a proof
-of `TreeOrdered`, meaning that lookup can reach every member.
+of `TreeOrdered`, meaning that every object's search tree is in order.
 `merge_idempotent` proves `SemEq (merge a a) a`.
 The stronger `merge_semEq` theorem proves `SemEq (merge a b) b` when
 `SemEq a b`, including
 different tree layouts. `TreeOrdered` requires strictly
-ordered in-order keys and recursively searchable members of object values. Arrays
+ordered in-order keys and recursively tree-ordered members of object values. Arrays
 are opaque to merge. It is not a full red-black invariant or JSON validator;
 we have not proven that parsing always establishes this premise.
 
@@ -85,9 +85,9 @@ The proof establishes that `RBNode.insert` at an existing, retrievable key
 preserves any in-order projection whose old and new projected values agree,
 including through balancing rotations. For ordered trees, lookup agrees
 with in-order association-list lookup. Together, these lemmas establish
-semantic lookup preservation, ordering preservation and recursive searchability
+semantic lookup preservation, ordering preservation and recursive tree order
 for semantically equivalent replacement values. Merging a covered subtree
-therefore preserves the accumulator's lookup semantics and searchability.
+therefore preserves the accumulator's lookup semantics and tree order.
 Lean checks examples with distinct tree layouts and distinguishes absent paths from null and different array lengths.
 The addition of new keys and general-case merge behavior are checked by Go
 conformance tests, not a complete formal specification proof. All merge

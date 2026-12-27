@@ -13,7 +13,7 @@ theorem merge_idempotent (a : TreeOrderedJson) :
   (MergeProofSupport.merge_semEq_treeOrdered a.val a.val (SemEq.refl a.val)
     a.property a.property).1
 
-/-- Merging semantically equal searchable JSON values preserves their common meaning,
+/-- Merging semantically equal tree-ordered JSON values preserves their common meaning,
 even when their internal object trees differ. -/
 theorem merge_semEq (a b : TreeOrderedJson) (h : SemEq a.val b.val) :
     SemEq (merge a.val b.val) b.val :=
@@ -35,8 +35,8 @@ theorem merge_empty_right (a : Fields) :
     merge (.obj a) (.obj .leaf) = .obj a := by
   simp [merge, mergeFields]
 
-/-- Equal searchable inputs also produce a result with ordered, recursively searchable
-merge-relevant object trees. This is stronger than semantic equality alone. -/
+/-- Equal tree-ordered inputs also produce a result whose merge-relevant object
+trees are recursively ordered. This is stronger than semantic equality alone. -/
 theorem merge_semEq_treeOrdered (a b : TreeOrderedJson) (h : SemEq a.val b.val) :
     SemEq (merge a.val b.val) b.val ∧ TreeOrdered (merge a.val b.val) :=
   MergeProofSupport.merge_semEq_treeOrdered a.val b.val h a.property b.property
