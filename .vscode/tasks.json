@@ -34,7 +34,7 @@
     {
       "label": "formal: merge conformance",
       "type": "shell",
-      "command": "LEAN_BIN=\"$(cd formal && elan which lean)\" go test ./internal -run '^TestMergeModelConformance(Exhaustive)?$' -count=1 -v",
+      "command": "LEAN_BIN=\"$(cd formal && elan which lean)\" && test -x \"$LEAN_BIN\" && export LEAN_BIN && go test ./internal -run '^TestMergeModelConformance(Exhaustive)?$' -count=1 -v",
       "group": "test",
       "problemMatcher": "$go"
     }

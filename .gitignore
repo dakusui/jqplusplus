@@ -44,5 +44,6 @@ go.work.sum
 
 # OS specific metadata files
 .DS_Store
+
 # Lake build output (formal verification)
 /formal/.lake/
