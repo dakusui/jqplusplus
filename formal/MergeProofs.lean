@@ -11,14 +11,14 @@ MergeProofSupport, together with the proofs.
 theorem merge_idempotent (a : Json) (h : JsonEq a a) :
     JsonEq (merge a a) a :=
   have ⟨same, ordered⟩ :=
-    MergeProofSupport.merge_semEq_treeOrdered a a h.same h.orderedA h.orderedA
+    merge_semEq_treeOrdered a a h.same h.orderedA h.orderedA
   { orderedA := ordered, orderedB := h.orderedA, same := same }
 
 /-- Merging two equal JSON values gives that same value. -/
 theorem merge_jsonEq (a b : Json) (h : JsonEq a b) :
     JsonEq (merge a b) b :=
   have ⟨same, ordered⟩ :=
-    MergeProofSupport.merge_semEq_treeOrdered a b h.same h.orderedA h.orderedB
+    merge_semEq_treeOrdered a b h.same h.orderedA h.orderedB
   { orderedA := ordered, orderedB := h.orderedB, same := same }
 
 /-- Merging an empty object onto an object changes nothing. -/

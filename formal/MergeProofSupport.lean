@@ -341,7 +341,7 @@ private theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Cov
 mutual
   -- Stronger than idempotence: merge semantically equal objects, even
   -- with different layouts, and retain the needed ordering invariant.
-  private theorem merge_semEq_treeOrdered_aux (a b : Json) (h : SemEq a b)
+  theorem merge_semEq_treeOrdered (a b : Json) (h : SemEq a b)
       (sa : TreeOrdered a) (sb : TreeOrdered b) :
       SemEq (merge a b) b ∧ TreeOrdered (merge a b) := by
     cases a <;> cases b <;> try (simp [merge]; exact ⟨SemEq.refl _, sb⟩)
@@ -366,7 +366,7 @@ mutual
       obtain ⟨pl, ol, vl⟩ := mergeFields_preserves a l hl ord treeOrd
       obtain ⟨old, hf, he⟩ := optSemEq_some ((pl k).trans hk)
       have vo := treeOrdered_lookup a' k old hf vl
-      obtain ⟨pm, vm⟩ := merge_semEq_treeOrdered_aux old v he vo hv
+      obtain ⟨pm, vm⟩ := merge_semEq_treeOrdered old v he vo hv
       have pm' : SemEq (merge old v) old := OptSemEq.trans pm (OptSemEq.symm he)
       let a'' := a'.insert compare k (merge old v)
       have pu : FieldsSemEq a'' a' := insert_semEq_preserves a' k old _ hf pm' ol
@@ -380,13 +380,6 @@ mutual
       exact ⟨pR.trans pr, oR, vR⟩
   termination_by sizeOf b
 end
-
--- Bridge to the public theorem declarations; the mutually recursive
--- proof and its coverage invariant remain private in this module.
-theorem MergeProofSupport.merge_semEq_treeOrdered (a b : Json) (h : SemEq a b)
-    (sa : TreeOrdered a) (sb : TreeOrdered b) :
-    SemEq (merge a b) b ∧ TreeOrdered (merge a b) :=
-  merge_semEq_treeOrdered_aux a b h sa sb
 
 -- Proof regressions: absence is not null; differently laid-out trees
 -- can represent the same object and can be merged semantically idempotently.
@@ -435,5 +428,5 @@ private theorem rightLayout_treeOrdered : TreeOrdered (.obj rightLayout) := by
   simp [TreeOrdered, TreeOrderedFields, rightLayout, Ordered, keys, ha]
 
 example : SemEq (merge (.obj leftLayout) (.obj rightLayout)) (.obj rightLayout) :=
-  (MergeProofSupport.merge_semEq_treeOrdered _ _ layouts_semEq leftLayout_treeOrdered rightLayout_treeOrdered).1
+  (merge_semEq_treeOrdered _ _ layouts_semEq leftLayout_treeOrdered rightLayout_treeOrdered).1
 
