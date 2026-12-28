@@ -339,8 +339,11 @@ private theorem covered_congr (a a' b : Fields) (eq : FieldsSemEq a' a) (h : Cov
     exact ⟨(eq k).trans h.1, h.2.1, ihl h.2.2.1, ihr h.2.2.2⟩
 
 mutual
-  -- Stronger than idempotence: merge semantically equal objects, even
-  -- with different layouts, and retain the needed ordering invariant.
+  /-- Given that `a` and `b` mean the same JSON value and both are tree-ordered,
+  `merge a b` still means the same as `b` and is tree-ordered too.
+
+  This is stronger than idempotence: the two may be stored as differently
+  shaped trees. -/
   theorem merge_semEq_treeOrdered (a b : Json) (h : SemEq a b)
       (sa : TreeOrdered a) (sb : TreeOrdered b) :
       SemEq (merge a b) b ∧ TreeOrdered (merge a b) := by
